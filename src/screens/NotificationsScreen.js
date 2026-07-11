@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Bell, Droplet, Utensils, Award } from 'lucide-react-native';
+import { Bell, Droplet, Utensils, Award } from 'lucide-react-native';
+import Header from '../components/Header';
 
 export default function NotificationsScreen({ navigation }) {
   const [notifications, setNotifications] = useState([
@@ -41,15 +42,14 @@ export default function NotificationsScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <ArrowLeft size={24} color="#0f172a" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        <TouchableOpacity onPress={markAllAsRead}>
-          <Text style={styles.markReadText}>Mark all read</Text>
-        </TouchableOpacity>
-      </View>
+      <Header
+        title="Notifications"
+        rightComponent={
+          <TouchableOpacity onPress={markAllAsRead}>
+            <Text style={styles.markReadText}>Mark all read</Text>
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {notifications.map((notif) => (
@@ -72,33 +72,14 @@ export default function NotificationsScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  header: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'space-between', 
-    paddingHorizontal: 24, 
-    paddingVertical: 16,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9'
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#f1f5f9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: '#0f172a' },
+  container: { flex: 1, backgroundColor: '#ffffff' },
   markReadText: { fontSize: 13, fontWeight: '600', color: '#14b8a6' },
   scrollContent: { padding: 24, gap: 16 },
-  notificationCard: { 
-    flexDirection: 'row', 
-    gap: 16, 
-    padding: 20, 
-    backgroundColor: '#ffffff', 
+  notificationCard: {
+    flexDirection: 'row',
+    gap: 16,
+    padding: 20,
+    backgroundColor: '#ffffff',
     borderRadius: 20,
     borderWidth: 1,
     borderColor: '#e2e8f0',
@@ -107,13 +88,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0fdfa',
     borderColor: '#ccfbf1',
   },
-  iconCircle: { 
-    width: 48, 
-    height: 48, 
-    borderRadius: 24, 
-    backgroundColor: '#f1f5f9', 
-    alignItems: 'center', 
-    justifyContent: 'center' 
+  iconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   unreadIconCircle: {
     backgroundColor: '#ffffff',

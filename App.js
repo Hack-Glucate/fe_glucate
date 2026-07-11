@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Activity, MessageCircle, Scan, Stethoscope, UserCircle } from 'lucide-react-native';
+import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { getToken } from './src/services/storage';
 
 // Screens
 import DashboardScreen from './src/screens/DashboardScreen';
@@ -11,7 +12,9 @@ import ScanScreen from './src/screens/ScanScreen';
 import DoctorScreen from './src/screens/DoctorScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import LoginScreen from './src/screens/LoginScreen';
+import RegisterScreen from './src/screens/RegisterScreen';
 import DetailsScreen from './src/screens/DetailsScreen';
+import DoctorDetailScreen from './src/screens/DoctorDetailScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 import AccountSettingsScreen from './src/screens/AccountSettingsScreen';
 import CustomTabBar from './src/components/CustomTabBar';
@@ -37,15 +40,51 @@ function MainTabs() {
 }
 
 export default function App() {
+  const [initialRoute, setInitialRoute] = useState(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const token = await getToken();
+        if (token) {
+          setInitialRoute('MainTabs');
+        } else {
+          setInitialRoute('Login');
+        }
+      } catch (error) {
+        setInitialRoute('Login');
+      }
+    })();
+  }, []);
+
+  if (!initialRoute) {
+    return (
+      <View style={styles.splashContainer}>
+        <ActivityIndicator size="large" color="#14b8a6" />
+      </View>
+    );
+  }
+
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName="MainTabs">
+      <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={initialRoute}>
         <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="MainTabs" component={MainTabs} />
         <Stack.Screen name="Details" component={DetailsScreen} />
+        <Stack.Screen name="DoctorDetail" component={DoctorDetailScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  splashContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+  },
+});
