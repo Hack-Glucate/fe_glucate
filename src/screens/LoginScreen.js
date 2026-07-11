@@ -1,92 +1,404 @@
-import React from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, SafeAreaView, KeyboardAvoidingView, Platform } from 'react-native';
-import { Activity, UserCircle2, ArrowRight } from 'lucide-react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  ActivityIndicator,
+  Image,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  Activity,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  AlertCircle,
+} from 'lucide-react-native';
+import { login } from '../services/auth';
 
 export default function LoginScreen({ navigation }) {
-  return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.keyboardView}>
-        
-        {/* Background Decorative Shapes */}
-        <View style={styles.circleTopRight} />
-        <View style={styles.circleBottomLeft} />
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const insets = useSafeAreaInsets();
 
-        <View style={styles.content}>
-          {/* Logo and Branding */}
-          <View style={styles.branding}>
-            <View style={styles.logoCircle}>
-              <Activity size={32} color="#ffffff" />
-            </View>
-            <Text style={styles.brandTitle}>Glucate</Text>
-            <Text style={styles.brandSubtitle}>Your Personal Diabetes Companion</Text>
+  const handleSignIn = async () => {
+    if (!email.trim() || !password) {
+      setError('Please enter your email and password.');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      await login(email.trim(), password);
+      navigation.replace('MainTabs');
+    } catch (e) {
+      setError(e.message ?? 'Login failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <StatusBar style="dark" />
+
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={styles.bgAccentTop} />
+        <View style={styles.bgAccentBottom} />
+
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.header}>
+            <Image
+              source={require('../../assets/images/logo-horizontal.png')}
+              style={{ width: 156, height: 44}}
+              resizeMode="contain"
+            />
+            <Text style={[styles.brandSubtitle, { marginTop: 6, marginLeft: 0 }]}>Personal diabetes companion</Text>
           </View>
 
-          {/* Login Card */}
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>Welcome Back</Text>
-              <Text style={styles.cardSubtitle}>Sign in to sync your health data</Text>
-            </View>
-            
+          <View style={styles.heroCopy}>
+            <Text style={styles.heroTitle}>Sign in and take control of your health</Text>
+            <Text style={styles.heroSubtitle}>
+              Track your blood sugar, log your meals, and connect to daily insights with a cleaner experience.
+            </Text>
+          </View>
+
+          <View style={styles.formCard}>
+            <Text style={styles.formTitle}>Welcome back</Text>
+            <Text style={styles.formSubtitle}>Sign in to view your health summary for today.</Text>
+
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Email Address</Text>
+              <Text style={styles.label}>Email address</Text>
               <View style={styles.inputWrapper}>
-                <UserCircle2 size={18} color="#94a3b8" style={styles.inputIcon} />
-                <TextInput style={styles.input} placeholder="alex@example.com" placeholderTextColor="#94a3b8" keyboardType="email-address" autoCapitalize="none" />
+                <Mail size={18} color="#94a3b8" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="you@example.com"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  value={email}
+                  onChangeText={setEmail}
+                  editable={!loading}
+                />
               </View>
             </View>
 
             <View style={styles.inputGroup}>
               <View style={styles.labelRow}>
                 <Text style={styles.label}>Password</Text>
-                <TouchableOpacity><Text style={styles.forgotText}>Forgot?</Text></TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.8}>
+                  <Text style={styles.forgotText}>Forgot?</Text>
+                </TouchableOpacity>
               </View>
+
               <View style={styles.inputWrapper}>
-                <TextInput style={[styles.input, { paddingLeft: 16 }]} placeholder="••••••••" placeholderTextColor="#94a3b8" secureTextEntry />
+                <Lock size={18} color="#94a3b8" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="••••••••"
+                  placeholderTextColor="#94a3b8"
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  value={password}
+                  onChangeText={setPassword}
+                  editable={!loading}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSignIn}
+                />
+                <TouchableOpacity
+                  onPress={() => setShowPassword((current) => !current)}
+                  style={styles.visibilityButton}
+                  activeOpacity={0.75}
+                >
+                  {showPassword ? (
+                    <EyeOff size={18} color="#64748b" />
+                  ) : (
+                    <Eye size={18} color="#64748b" />
+                  )}
+                </TouchableOpacity>
               </View>
             </View>
 
-            <TouchableOpacity style={styles.primaryButton} onPress={() => navigation.replace('MainTabs')}>
-              <Text style={styles.primaryButtonText}>Sign In Securely</Text>
-              <ArrowRight size={20} color="#ffffff" />
+            {/* Error Banner */}
+            {!!error && (
+              <View style={styles.errorBanner}>
+                <AlertCircle size={15} color="#ef4444" />
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={[styles.primaryButton, loading && { opacity: 0.75 }]}
+              onPress={handleSignIn}
+              activeOpacity={0.9}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <>
+                  <Text style={styles.primaryButtonText}>Continue to dashboard</Text>
+                  <ArrowRight size={20} color="#ffffff" />
+                </>
+              )}
             </TouchableOpacity>
 
-            <View style={styles.footerRow}>
-              <Text style={styles.footerText}>Don't have an account? </Text>
-              <TouchableOpacity><Text style={styles.signupText}>Create one</Text></TouchableOpacity>
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>or</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <TouchableOpacity style={styles.secondaryButton} onPress={() => navigation.navigate('Register')} activeOpacity={0.85}>
+              <Text style={styles.secondaryButtonText}>Create a new account</Text>
+            </TouchableOpacity>
+
+            <View style={styles.signUpRow}>
+              <Text style={styles.footerNote}>By continuing, you agree to keep your health data protected on this device.</Text>
             </View>
           </View>
-        </View>
-
+        </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </SafeAreaView >
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  keyboardView: { flex: 1, position: 'relative' },
-  circleTopRight: { position: 'absolute', top: -100, right: -100, width: 300, height: 300, borderRadius: 150, backgroundColor: '#ccfbf1', opacity: 0.6 },
-  circleBottomLeft: { position: 'absolute', bottom: -50, left: -100, width: 250, height: 250, borderRadius: 125, backgroundColor: '#e0f2fe', opacity: 0.5 },
-  content: { flex: 1, justifyContent: 'center', padding: 24, zIndex: 1 },
-  branding: { alignItems: 'center', marginBottom: 40 },
-  logoCircle: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#14b8a6', alignItems: 'center', justifyContent: 'center', elevation: 8, shadowColor: '#14b8a6', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16, marginBottom: 16 },
-  brandTitle: { fontSize: 32, fontWeight: '800', color: '#0f172a', letterSpacing: -0.5 },
-  brandSubtitle: { fontSize: 14, fontWeight: '600', color: '#64748b', marginTop: 4 },
-  card: { backgroundColor: 'rgba(255, 255, 255, 0.95)', borderRadius: 24, padding: 24, borderWidth: 1, borderColor: '#e2e8f0', shadowColor: '#000', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.05, shadowRadius: 32, elevation: 4 },
-  cardHeader: { alignItems: 'center', marginBottom: 24 },
-  cardTitle: { fontSize: 20, fontWeight: '700', color: '#0f172a' },
-  cardSubtitle: { fontSize: 13, color: '#64748b', marginTop: 4 },
-  inputGroup: { marginBottom: 16 },
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  label: { fontSize: 13, fontWeight: '600', color: '#0f172a', marginBottom: 8 },
-  forgotText: { fontSize: 12, fontWeight: '600', color: '#14b8a6' },
-  inputWrapper: { position: 'relative', justifyContent: 'center' },
-  inputIcon: { position: 'absolute', left: 16, zIndex: 1 },
-  input: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 12, paddingVertical: 14, paddingRight: 16, paddingLeft: 44, fontSize: 15, color: '#0f172a' },
-  primaryButton: { backgroundColor: '#14b8a6', padding: 16, borderRadius: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 },
-  primaryButtonText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
-  footerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 24 },
-  footerText: { fontSize: 13, color: '#64748b', fontWeight: '500' },
-  signupText: { fontSize: 13, color: '#14b8a6', fontWeight: '700' },
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  keyboardView: {
+    flex: 1,
+    position: 'relative',
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 28,
+  },
+  bgAccentTop: {
+    position: 'absolute',
+    top: -110,
+    right: -110,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: '#ccfbf1',
+    opacity: 0.42,
+  },
+  bgAccentBottom: {
+    position: 'absolute',
+    bottom: -90,
+    left: -100,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: '#e0f2fe',
+    opacity: 0.28,
+  },
+  header: {
+    alignItems: 'flex-start',
+    marginBottom: 20,
+    marginTop: 8,
+  },
+  brandSubtitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  heroCopy: {
+    marginBottom: 20,
+  },
+  heroTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#0f172a',
+    lineHeight: 34,
+    letterSpacing: -0.4,
+  },
+  heroSubtitle: {
+    marginTop: 10,
+    fontSize: 15,
+    lineHeight: 24,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  formCard: {
+    backgroundColor: 'rgba(255,255,255,0.98)',
+    borderRadius: 32,
+    borderWidth: 1,
+    borderColor: '#e6edf5',
+    padding: 22,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.05,
+    shadowRadius: 24,
+    elevation: 4,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  formTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0f172a',
+    letterSpacing: -0.2,
+  },
+  formSubtitle: {
+    marginTop: 6,
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#64748b',
+    fontWeight: '500',
+    marginBottom: 18,
+  },
+  inputGroup: {
+    marginBottom: 16,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  forgotText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#14b8a6',
+  },
+  inputWrapper: {
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  inputIcon: {
+    position: 'absolute',
+    left: 16,
+    zIndex: 1,
+  },
+  input: {
+    backgroundColor: '#fbfdff',
+    borderWidth: 1,
+    borderColor: '#e5ebf3',
+    borderRadius: 18,
+    paddingVertical: 15,
+    paddingLeft: 44,
+    paddingRight: 48,
+    fontSize: 15,
+    color: '#0f172a',
+    fontWeight: '500',
+  },
+  visibilityButton: {
+    position: 'absolute',
+    right: 14,
+    height: 40,
+    width: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryButton: {
+    marginTop: 4,
+    backgroundColor: '#14b8a6',
+    paddingVertical: 16,
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    shadowColor: '#14b8a6',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  primaryButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 0.1,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginVertical: 18,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#edf2f7',
+  },
+  dividerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#94a3b8',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  secondaryButton: {
+    borderRadius: 18,
+    paddingVertical: 15,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#ccfbf1',
+    backgroundColor: '#f0fdfa',
+  },
+  secondaryButtonText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0f766e',
+  },
+  footerNote: {
+    marginTop: 14,
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#94a3b8',
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#ef4444',
+    lineHeight: 18,
+  },
 });

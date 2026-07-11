@@ -1,22 +1,16 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Utensils, Droplet, Flame, ArrowLeft, TrendingUp } from 'lucide-react-native';
+import { Utensils, Droplet, Flame, TrendingUp } from 'lucide-react-native';
+import Header from '../components/Header';
 
 export default function DetailsScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <ArrowLeft size={24} color="#0f172a" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Nutrition Details</Text>
-        <View style={{ width: 40 }} />
-      </View>
+      <Header title="Nutrition Details" />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
+
         {/* Insight Card */}
         <View style={[styles.card, { backgroundColor: '#ccfbf1', borderColor: '#ccfbf1' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 }}>
@@ -64,7 +58,7 @@ export default function DetailsScreen({ navigation }) {
               <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>320 kcal</Text>
             </View>
           </View>
-          
+
           <View style={[styles.card, styles.mealCard]}>
             <View style={styles.mealLeft}>
               <View style={styles.iconCircle}>
@@ -80,7 +74,7 @@ export default function DetailsScreen({ navigation }) {
               <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>180 kcal</Text>
             </View>
           </View>
-          
+
           <View style={[styles.card, styles.mealCard]}>
             <View style={styles.mealLeft}>
               <View style={styles.iconCircle}>
@@ -104,27 +98,8 @@ export default function DetailsScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  header: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'space-between', 
-    paddingHorizontal: 24, 
-    paddingVertical: 16,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9'
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#f1f5f9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: '#0f172a' },
-  scrollContent: { padding: 24, gap: 24, paddingBottom: 40 },
+  container: { flex: 1, backgroundColor: '#ffffff' },
+  scrollContent: { padding: 24, gap: 24, paddingBottom: 40, backgroundColor: '#f8fafc' },
   card: { backgroundColor: '#ffffff', borderRadius: 24, padding: 24, borderWidth: 1, borderColor: '#e2e8f0', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.03, shadowRadius: 20, elevation: 2 },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
   statCard: { flex: 1, padding: 20, alignItems: 'center' },

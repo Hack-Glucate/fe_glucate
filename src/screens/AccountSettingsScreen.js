@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, User, Lock, BellRing, Eye, ChevronRight } from 'lucide-react-native';
+import { User, Lock, BellRing, Eye, ChevronRight } from 'lucide-react-native';
+import Header from '../components/Header';
 
 export default function AccountSettingsScreen({ navigation }) {
   const [pushEnabled, setPushEnabled] = React.useState(true);
@@ -10,16 +11,10 @@ export default function AccountSettingsScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <ArrowLeft size={24} color="#0f172a" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Account Settings</Text>
-        <View style={{ width: 40 }} />
-      </View>
+      <Header title="Account Settings" />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
+
         {/* Profile Section */}
         <Text style={styles.sectionTitle}>Profile</Text>
         <View style={styles.card}>
@@ -48,7 +43,7 @@ export default function AccountSettingsScreen({ navigation }) {
               <BellRing size={22} color="#64748b" />
               <Text style={styles.menuItemText}>Push Notifications</Text>
             </View>
-            <Switch 
+            <Switch
               trackColor={{ false: "#e2e8f0", true: "#ccfbf1" }}
               thumbColor={pushEnabled ? "#14b8a6" : "#f8fafc"}
               onValueChange={setPushEnabled}
@@ -61,7 +56,7 @@ export default function AccountSettingsScreen({ navigation }) {
               <BellRing size={22} color="#64748b" />
               <Text style={styles.menuItemText}>Email Newsletter</Text>
             </View>
-            <Switch 
+            <Switch
               trackColor={{ false: "#e2e8f0", true: "#ccfbf1" }}
               thumbColor={emailEnabled ? "#14b8a6" : "#f8fafc"}
               onValueChange={setEmailEnabled}
@@ -93,20 +88,8 @@ export default function AccountSettingsScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  header: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'space-between', 
-    paddingHorizontal: 24, 
-    paddingVertical: 16,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9'
-  },
-  backButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: '#0f172a' },
-  scrollContent: { padding: 24, gap: 16 },
+  container: { flex: 1, backgroundColor: '#ffffff' },
+  scrollContent: { padding: 24, gap: 16, backgroundColor: '#f8fafc' },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginLeft: 8 },
   card: { backgroundColor: '#ffffff', borderRadius: 24, borderWidth: 1, borderColor: '#e2e8f0', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.02, shadowRadius: 10, elevation: 1, overflow: 'hidden' },
   menuItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20 },
