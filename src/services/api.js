@@ -1,62 +1,64 @@
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://be-glucate.devryan.my.id';
+import axios from 'axios';
+import { getToken, removeToken } from './storage';
 
-/**
- * Core fetch wrapper — throws structured error on non-2xx responses.
- * @param {string} endpoint - e.g. '/auth/login'
- * @param {RequestInit} options
- */
-async function request(endpoint, options = {}) {
-    const url = `${BASE_URL}${endpoint}`;
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080/api/v1';
 
-    const config = {
-        headers: {
-            'Content-Type': 'application/json',
-            ...options.headers,
-        },
-        ...options,
-    };
+const api = axios.create({
+  baseURL: BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  timeout: 15000,
+});
 
-    const method = (config.method ?? 'GET').toUpperCase();
-    console.log(`[API] ▶ ${method} ${url}`);
-    if (config.body) {
-        try { console.log('[API] Body:', JSON.parse(config.body)); } catch { }
-    }
-
-    const response = await fetch(url, config);
-    const rawText = await response.text();
-
-    // Always log raw response for debugging
-    console.log(`[API] ◀ ${method} ${url} → ${response.status}`);
-    console.log('[API] Raw response:', rawText);
-
-    // Attempt JSON parse
-    let json = null;
+// Request interceptor: attach token
+api.interceptors.request.use(
+  async (config) => {
     try {
-        json = JSON.parse(rawText);
-        console.log('[API] Parsed JSON:', json);
-    } catch {
-        // Server returned non-JSON (HTML error page, etc.)
-        console.warn('[API] ⚠️ Response is not valid JSON');
-        throw new Error(`Server error (${response.status}). Try again later.`);
+      const token = await getToken();
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+    } catch (error) {
+      console.warn('[API Interceptor] Failed to get token', error);
     }
-
-    if (!response.ok || json.success === false) {
-        const message = json?.message ?? `Request failed with status ${response.status}`;
-        throw new Error(message);
+    
+    console.log(`[API] ▶ ${config.method.toUpperCase()} ${config.baseURL}${config.url}`);
+    if (config.data) {
+      console.log('[API] Body:', config.data);
     }
+    
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
-    return json;
-}
+// Response interceptor: format response and handle errors
+api.interceptors.response.use(
+  (response) => {
+    console.log(`[API] ◀ ${response.config.method.toUpperCase()} ${response.config.baseURL}${response.config.url} → ${response.status}`);
+    return response.data;
+  },
+  async (error) => {
+    if (error.response) {
+      console.log(`[API Error] ◀ ${error.config.method.toUpperCase()} ${error.config.baseURL}${error.config.url} → ${error.response.status}`);
+      console.log('[API Error] Data:', error.response.data);
+      
+      // Auto-logout on 401 Unauthorized (optional, adjust as needed)
+      if (error.response.status === 401) {
+        // await removeToken(); // Add this if you want to force logout on invalid token
+      }
+      
+      const message = error.response.data?.message ?? `Request failed with status ${error.response.status}`;
+      return Promise.reject(new Error(message));
+    } else if (error.request) {
+      console.log('[API Error] No response received:', error.request);
+      return Promise.reject(new Error('Network error or server is unreachable.'));
+    } else {
+      console.log('[API Error] Request setup failed:', error.message);
+      return Promise.reject(new Error(error.message));
+    }
+  }
+);
 
-/** Authenticated request — injects Bearer token from storage */
-export async function authRequest(endpoint, token, options = {}) {
-    return request(endpoint, {
-        ...options,
-        headers: {
-            Authorization: `Bearer ${token}`,
-            ...options.headers,
-        },
-    });
-}
-
-export default request;
+export default api;

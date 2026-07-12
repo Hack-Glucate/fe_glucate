@@ -1,17 +1,42 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FileText, Download, Filter, Stethoscope, Pill, FlaskConical, ChevronRight } from 'lucide-react-native';
 import Header from '../components/Header';
-
-const RECORDS = [
-  { id: '1', title: 'Comprehensive Blood Test', date: 'Oct 15, 2026', doctor: 'Dr. Sarah Jenkins', type: 'Lab Result', icon: FlaskConical, color: '#3b82f6', bg: '#eff6ff' },
-  { id: '2', title: 'Endocrinology Consultation', date: 'Sep 28, 2026', doctor: 'Dr. Sarah Jenkins', type: 'Consultation', icon: Stethoscope, color: '#14b8a6', bg: '#f0fdfa' },
-  { id: '3', title: 'Metformin Prescription', date: 'Sep 28, 2026', doctor: 'Dr. Sarah Jenkins', type: 'Prescription', icon: Pill, color: '#8b5cf6', bg: '#f5f3ff' },
-  { id: '4', title: 'HbA1c Quarterly Test', date: 'Jul 10, 2026', doctor: 'LabCorp Center', type: 'Lab Result', icon: FlaskConical, color: '#3b82f6', bg: '#eff6ff' },
-];
+import api from '../services/api';
 
 export default function MedicalRecordsScreen({ navigation }) {
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchConsultations();
+  }, []);
+
+  const fetchConsultations = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/consultations/me');
+      if (res && res.data) {
+        const fetched = res.data.map(c => ({
+          id: String(c.id),
+          title: c.symptoms ? `Consultation: ${c.symptoms}` : 'Medical Consultation',
+          date: new Date(c.scheduled_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          doctor: `Doctor ID: ${c.doctor_id}`,
+          type: 'Consultation',
+          icon: Stethoscope,
+          color: '#14b8a6',
+          bg: '#f0fdfa',
+          status: c.status
+        }));
+        setRecords(fetched);
+      }
+    } catch (e) {
+      console.warn('Failed to load consultations', e);
+    } finally {
+      setLoading(false);
+    }
+  };
   return (
     <SafeAreaView style={styles.container}>
       <Header title="Medical Records" rightComponent={
@@ -23,19 +48,25 @@ export default function MedicalRecordsScreen({ navigation }) {
         
         <View style={styles.statsContainer}>
             <View style={styles.statBox}>
-                <Text style={styles.statNumber}>12</Text>
+                <Text style={styles.statNumber}>{records.length}</Text>
                 <Text style={styles.statLabel}>Total Records</Text>
             </View>
             <View style={styles.statBox}>
-                <Text style={styles.statNumber}>3</Text>
-                <Text style={styles.statLabel}>New This Month</Text>
+                <Text style={styles.statNumber}>{records.filter(r => r.status === 'scheduled').length}</Text>
+                <Text style={styles.statLabel}>Scheduled</Text>
             </View>
         </View>
 
         <Text style={styles.sectionTitle}>Document History</Text>
         
-        <View style={styles.listContainer}>
-          {RECORDS.map((record) => {
+        {loading ? (
+            <ActivityIndicator size="large" color="#14b8a6" style={{ marginTop: 20 }} />
+        ) : (
+          <View style={styles.listContainer}>
+            {records.length === 0 && (
+                <Text style={{ textAlign: 'center', color: '#94a3b8' }}>No consultations found.</Text>
+            )}
+            {records.map((record) => {
             const IconComponent = record.icon;
             return (
               <TouchableOpacity key={record.id} style={styles.recordCard} activeOpacity={0.8}>
@@ -69,6 +100,7 @@ export default function MedicalRecordsScreen({ navigation }) {
             );
           })}
         </View>
+        )}
         
       </ScrollView>
     </SafeAreaView>

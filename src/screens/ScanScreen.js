@@ -19,6 +19,8 @@ import {
   BarChart2,
   RefreshCw,
 } from 'lucide-react-native';
+import api from '../services/api';
+import { Alert, ActivityIndicator } from 'react-native';
 
 // ─── Color Tokens (matches Glucate design system) ──────────────────────────
 const C = {
@@ -46,6 +48,7 @@ export default function ScanScreen({ navigation }) {
   const [torchOn, setTorchOn] = useState(false);
   const [isScanning, setIsScanning] = useState(true);
   const [scannedCode, setScannedCode] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const isHandlingRef = useRef(false);
 
   // Animated scan line (bounce up & down inside the frame)
@@ -124,6 +127,27 @@ export default function ScanScreen({ navigation }) {
   const handleClose = () => {
     setIsScanning(false);
     navigation?.goBack?.();
+  };
+
+  const submitLog = async () => {
+    setIsSubmitting(true);
+    try {
+      await api.post('/logs', {
+        barcode: scannedCode.code,
+        portion_grams: 100, // Default for now
+        meal_type: 'snack'  // Default for now
+      });
+      Alert.alert('Success', 'Food logged successfully!', [
+        { text: 'OK', onPress: () => {
+           navigation.navigate('BloodSugarLogs');
+           handleScanAgain();
+        }}
+      ]);
+    } catch (error) {
+      Alert.alert('Error', error.message || 'Failed to log food');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // ─── Permission loading ───────────────────────────────────────────────────
@@ -284,11 +308,15 @@ export default function ScanScreen({ navigation }) {
         {/* Action Buttons */}
         {scannedCode ? (
           <View style={styles.actions}>
-            <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.88}>
-              <Text style={styles.primaryBtnText}>View Nutrition Info</Text>
-              <ChevronRight size={18} color={C.white} />
+            <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.88} onPress={submitLog} disabled={isSubmitting}>
+              {isSubmitting ? <ActivityIndicator color="#fff" /> : (
+                <>
+                  <Text style={styles.primaryBtnText}>Log Food (100g Snack)</Text>
+                  <ChevronRight size={18} color={C.white} />
+                </>
+              )}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.outlineBtn} onPress={handleScanAgain} activeOpacity={0.8}>
+            <TouchableOpacity style={styles.outlineBtn} onPress={handleScanAgain} activeOpacity={0.8} disabled={isSubmitting}>
               <RefreshCw size={16} color={C.teal} />
               <Text style={styles.outlineBtnText}>Scan Again</Text>
             </TouchableOpacity>
@@ -302,7 +330,7 @@ export default function ScanScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: C.bg,
+    backgroundColor: '#f8fafc',
   },
 
   // ── Accent blobs ─────────────────────────────────────────────────────────

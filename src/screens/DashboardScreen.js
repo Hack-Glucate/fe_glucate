@@ -4,12 +4,28 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { getSugarLimit, getToken } from '../services/storage';
 import { fetchMe } from '../services/auth';
+import api from '../services/api';
 import { ArrowRight, Bell } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 export default function DashboardScreen({ navigation }) {
   const [sugarLimit, setSugarLimit] = useState(50);
   const [userName, setUserName] = useState('');
+  const [summary, setSummary] = useState(null);
+  const articlesScrollRef = React.useRef(null);
+
+  React.useEffect(() => {
+    let currentIdx = 0;
+    const totalItems = 4;
+    const itemWidth = 256; // 240 (card width) + 16 (gap)
+    
+    const interval = setInterval(() => {
+      currentIdx = (currentIdx + 1) % totalItems;
+      articlesScrollRef.current?.scrollTo({ x: currentIdx * itemWidth, y: 0, animated: true });
+    }, 3500);
+    
+    return () => clearInterval(interval);
+  }, []);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -19,13 +35,20 @@ export default function DashboardScreen({ navigation }) {
         try {
           const token = await getToken();
           if (token) {
-            const data = await fetchMe(token);
-            if (data && data.name) {
-              setUserName(data.name);
+            const [userRes, summaryRes] = await Promise.all([
+              fetchMe().catch(() => null),
+              api.get('/logs/summary').catch(() => null)
+            ]);
+            
+            if (userRes && userRes.user && userRes.user.name) {
+              setUserName(userRes.user.name);
+            }
+            if (summaryRes && summaryRes.data) {
+              setSummary(summaryRes.data);
             }
           }
         } catch (e) {
-          console.warn('Failed to load user in Dashboard', e);
+          console.warn('Failed to load dashboard data', e);
         }
       };
       loadUser();
@@ -71,14 +94,23 @@ export default function DashboardScreen({ navigation }) {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: '#0f172a' }}>Today's Sugar</Text>
               <Text style={{ fontSize: 14, fontWeight: '600', color: '#64748b' }}>
-                <Text style={{ color: '#14b8a6', fontWeight: '700' }}>32g</Text> / {sugarLimit}g
+                <Text style={{ color: summary?.sugar_percentage > 100 ? '#ef4444' : '#14b8a6', fontWeight: '700' }}>
+                  {summary?.total_sugar_g ?? 0}g
+                </Text> / {summary?.daily_sugar_target_g ?? sugarLimit}g
               </Text>
             </View>
             <View style={{ height: 12, backgroundColor: '#f1f5f9', borderRadius: 6, overflow: 'hidden', marginBottom: 12 }}>
-              <View style={{ height: '100%', backgroundColor: '#14b8a6', borderRadius: 6, width: `${Math.min((32 / sugarLimit) * 100, 100)}%` }} />
+              <View style={{ 
+                height: '100%', 
+                backgroundColor: summary?.sugar_percentage > 100 ? '#ef4444' : '#14b8a6', 
+                borderRadius: 6, 
+                width: `${Math.min(summary?.sugar_percentage ?? 0, 100)}%` 
+              }} />
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: '#14b8a6' }}>You are on track today!</Text>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: summary?.sugar_percentage > 100 ? '#ef4444' : '#14b8a6' }}>
+                {summary?.sugar_percentage > 100 ? 'You exceeded your limit today.' : 'You are on track today!'}
+              </Text>
             </View>
           </View>
 
@@ -134,6 +166,7 @@ export default function DashboardScreen({ navigation }) {
         </View>
 
         <ScrollView 
+          ref={articlesScrollRef}
           horizontal 
           showsHorizontalScrollIndicator={false} 
           contentContainerStyle={styles.articlesScroll}
@@ -180,6 +213,21 @@ export default function DashboardScreen({ navigation }) {
               </View>
               <Text style={styles.articleTitle} numberOfLines={2}>Understanding the Glycemic Index</Text>
               <Text style={styles.articleTime}>4 min read</Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* Article 4 */}
+          <TouchableOpacity style={styles.articleCard} activeOpacity={0.9} onPress={() => navigation.navigate('Article', { title: 'The Role of Sleep in Managing Diabetes' })}>
+            <Image 
+              source={{ uri: 'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?q=80&w=300&auto=format&fit=crop' }} 
+              style={styles.articleImage} 
+            />
+            <View style={styles.articleContent}>
+              <View style={[styles.articleBadge, { backgroundColor: '#fce7f3' }]}>
+                <Text style={[styles.articleBadgeText, { color: '#db2777' }]}>Wellness</Text>
+              </View>
+              <Text style={styles.articleTitle} numberOfLines={2}>The Role of Sleep in Managing Diabetes</Text>
+              <Text style={styles.articleTime}>6 min read</Text>
             </View>
           </TouchableOpacity>
         </ScrollView>

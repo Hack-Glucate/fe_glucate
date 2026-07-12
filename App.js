@@ -17,6 +17,7 @@ import DetailsScreen from './src/screens/DetailsScreen';
 import DoctorDetailScreen from './src/screens/DoctorDetailScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 import AccountSettingsScreen from './src/screens/AccountSettingsScreen';
+import EditProfileScreen from './src/screens/EditProfileScreen';
 import BloodSugarLogsScreen from './src/screens/BloodSugarLogsScreen';
 import MedicalRecordsScreen from './src/screens/MedicalRecordsScreen';
 import PaymentMethodsScreen from './src/screens/PaymentMethodsScreen';
@@ -82,6 +83,7 @@ export default function App() {
         <Stack.Screen name="DoctorDetail" component={DoctorDetailScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
+        <Stack.Screen name="EditProfile" component={EditProfileScreen} />
         <Stack.Screen name="BloodSugarLogs" component={BloodSugarLogsScreen} />
         <Stack.Screen name="MedicalRecords" component={MedicalRecordsScreen} />
         <Stack.Screen name="PaymentMethods" component={PaymentMethodsScreen} />

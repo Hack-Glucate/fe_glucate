@@ -1,86 +1,114 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Activity, Calendar, Clock, ChevronRight, Droplet, Plus } from 'lucide-react-native';
+import { Activity, Calendar, Clock, ChevronRight, Droplet, Plus, Trash2 } from 'lucide-react-native';
 import Header from '../components/Header';
-
-const LOGS = [
-  { id: '1', date: 'Oct 24, 2026', time: '08:00 AM', type: 'Fasting', value: 95, status: 'Normal' },
-  { id: '2', date: 'Oct 23, 2026', time: '02:30 PM', type: 'After Meal', value: 142, status: 'High' },
-  { id: '3', date: 'Oct 23, 2026', time: '07:45 AM', type: 'Fasting', value: 102, status: 'Normal' },
-  { id: '4', date: 'Oct 22, 2026', time: '08:10 PM', type: 'After Meal', value: 120, status: 'Normal' },
-  { id: '5', date: 'Oct 22, 2026', time: '06:30 AM', type: 'Fasting', value: 72, status: 'Low' },
-  { id: '6', date: 'Oct 21, 2026', time: '01:15 PM', type: 'After Meal', value: 155, status: 'High' },
-];
+import api from '../services/api';
 
 export default function BloodSugarLogsScreen({ navigation }) {
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'Normal': return { bg: '#dcfce7', text: '#16a34a' }; // Green
-      case 'High': return { bg: '#fee2e2', text: '#ef4444' };   // Red
-      case 'Low': return { bg: '#fef3c7', text: '#d97706' };    // Yellow
-      default: return { bg: '#f1f5f9', text: '#64748b' };       // Gray
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      fetchLogs();
+    });
+    return unsubscribe;
+  }, [navigation]);
+
+  const fetchLogs = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/logs?limit=50');
+      if (res && res.data) {
+        setLogs(res.data);
+      }
+    } catch (e) {
+      console.warn('Failed to fetch logs', e);
+    } finally {
+      setLoading(false);
     }
+  };
+
+  const deleteLog = async (id) => {
+    try {
+      await api.delete(`/logs/${id}`);
+      fetchLogs();
+    } catch (e) {
+      Alert.alert('Error', 'Failed to delete log.');
+    }
+  };
+
+  const getStatusColor = (sugarAmount) => {
+    if (sugarAmount > 15) return { bg: '#fee2e2', text: '#ef4444', label: 'High' };
+    if (sugarAmount < 2) return { bg: '#fef3c7', text: '#d97706', label: 'Low' };
+    return { bg: '#dcfce7', text: '#16a34a', label: 'Normal' };
+  };
+
+  const formatDateTime = (isoString) => {
+    if (!isoString) return { date: 'Unknown', time: '' };
+    const d = new Date(isoString);
+    return {
+      date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      time: d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+    };
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <Header title="Blood Sugar Logs" rightComponent={
-        <TouchableOpacity style={styles.addButton}>
+      <Header title="Food & Sugar Logs" rightComponent={
+        <TouchableOpacity style={styles.addButton} onPress={() => navigation.navigate('Scan')}>
             <Plus size={20} color="#0f172a" />
         </TouchableOpacity>
       } />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         
-        {/* Summary Card */}
-        <View style={styles.summaryCard}>
-            <View style={styles.summaryHeader}>
-                <Activity size={24} color="#14b8a6" />
-                <Text style={styles.summaryTitle}>Weekly Average</Text>
-            </View>
-            <View style={styles.summaryValueContainer}>
-                <Text style={styles.summaryValue}>114</Text>
-                <Text style={styles.summaryUnit}>mg/dL</Text>
-            </View>
-            <Text style={styles.summarySubtitle}>Your blood sugar is mostly stable this week.</Text>
-        </View>
-
         {/* History List */}
         <Text style={styles.sectionTitle}>Recent Logs</Text>
-        <View style={styles.listContainer}>
-          {LOGS.map((log) => {
-            const colors = getStatusColor(log.status);
-            return (
-              <TouchableOpacity key={log.id} style={styles.logCard} activeOpacity={0.8}>
-                <View style={styles.logLeft}>
-                  <View style={styles.iconContainer}>
-                    <Droplet size={20} color="#ef4444" fill="#ef4444" />
-                  </View>
-                  <View style={styles.logInfo}>
-                    <Text style={styles.logType}>{log.type}</Text>
-                    <View style={styles.dateTimeRow}>
-                        <Calendar size={12} color="#94a3b8" />
-                        <Text style={styles.dateTimeText}>{log.date}</Text>
-                        <View style={styles.dot} />
-                        <Clock size={12} color="#94a3b8" />
-                        <Text style={styles.dateTimeText}>{log.time}</Text>
+        
+        {loading ? (
+          <ActivityIndicator size="large" color="#14b8a6" style={{ marginTop: 40 }} />
+        ) : (
+          <View style={styles.listContainer}>
+            {logs.length === 0 ? (
+              <Text style={{ textAlign: 'center', color: '#94a3b8', marginTop: 20 }}>No logs found. Scan a product to add!</Text>
+            ) : null}
+            
+            {logs.map((log) => {
+              const colors = getStatusColor(log.sugar_consumed);
+              const { date, time } = formatDateTime(log.logged_at);
+              return (
+                <View key={log.id} style={styles.logCard}>
+                  <View style={styles.logLeft}>
+                    <View style={styles.iconContainer}>
+                      <Droplet size={20} color="#ef4444" fill="#ef4444" />
+                    </View>
+                    <View style={styles.logInfo}>
+                      <Text style={styles.logType} numberOfLines={1} ellipsizeMode="tail">{log.food_name || log.meal_type}</Text>
+                      <View style={styles.dateTimeRow}>
+                          <Calendar size={12} color="#94a3b8" />
+                          <Text style={styles.dateTimeText}>{date}</Text>
+                          <View style={styles.dot} />
+                          <Clock size={12} color="#94a3b8" />
+                          <Text style={styles.dateTimeText}>{time}</Text>
+                      </View>
                     </View>
                   </View>
-                </View>
 
-                <View style={styles.logRight}>
-                  <View style={styles.valueRow}>
-                    <Text style={styles.logValue}>{log.value}</Text>
-                    <Text style={styles.logUnit}>mg/dL</Text>
-                  </View>
-                  <View style={[styles.badge, { backgroundColor: colors.bg }]}>
-                    <Text style={[styles.badgeText, { color: colors.text }]}>{log.status}</Text>
+                  <View style={styles.logRight}>
+                    <View style={styles.valueRow}>
+                      <Text style={styles.logValue}>{log.sugar_consumed?.toFixed(1) ?? '0'}</Text>
+                      <Text style={styles.logUnit}>g</Text>
+                    </View>
+                    <TouchableOpacity onPress={() => deleteLog(log.id)} style={{ padding: 4 }}>
+                      <Trash2 size={16} color="#ef4444" />
+                    </TouchableOpacity>
                   </View>
                 </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+              );
+            })}
+          </View>
+        )}
         
       </ScrollView>
     </SafeAreaView>
@@ -96,17 +124,6 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
 
-  summaryCard: {
-    backgroundColor: '#14b8a6', borderRadius: 24, padding: 24,
-    shadowColor: '#14b8a6', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 20, elevation: 6,
-  },
-  summaryHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
-  summaryTitle: { fontSize: 16, fontWeight: '700', color: '#ffffff' },
-  summaryValueContainer: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginBottom: 8 },
-  summaryValue: { fontSize: 42, fontWeight: '800', color: '#ffffff', letterSpacing: -1 },
-  summaryUnit: { fontSize: 16, fontWeight: '600', color: '#ccfbf1' },
-  summarySubtitle: { fontSize: 14, fontWeight: '500', color: '#ccfbf1', lineHeight: 20 },
-
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#0f172a', marginBottom: -8 },
   listContainer: { gap: 12 },
   
@@ -116,12 +133,12 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#e2e8f0',
     shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.03, shadowRadius: 8, elevation: 1,
   },
-  logLeft: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  logLeft: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 },
   iconContainer: {
     width: 44, height: 44, borderRadius: 14, backgroundColor: '#fee2e2',
     alignItems: 'center', justifyContent: 'center',
   },
-  logInfo: { gap: 4 },
+  logInfo: { gap: 4, flex: 1, paddingRight: 10 },
   logType: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
   dateTimeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dateTimeText: { fontSize: 12, fontWeight: '500', color: '#64748b' },
@@ -131,7 +148,4 @@ const styles = StyleSheet.create({
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
   logValue: { fontSize: 20, fontWeight: '800', color: '#0f172a', letterSpacing: -0.5 },
   logUnit: { fontSize: 11, fontWeight: '600', color: '#94a3b8' },
-  
-  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  badgeText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
 });

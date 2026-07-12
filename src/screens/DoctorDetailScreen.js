@@ -7,6 +7,7 @@ import {
     TouchableOpacity,
     Image,
     Alert,
+    ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -20,6 +21,7 @@ import {
     CheckCheck,
 } from 'lucide-react-native';
 import Header from '../components/Header';
+import api from '../services/api';
 
 const DATES = [
     { label: 'Mon', day: '14' },
@@ -44,17 +46,41 @@ export default function DoctorDetailScreen({ route, navigation }) {
     const { doctor } = route.params;
     const [selectedDate, setSelectedDate] = useState(null);
     const [selectedTime, setSelectedTime] = useState(null);
+    const [isBooking, setIsBooking] = useState(false);
 
-    const handleBook = () => {
+    const handleBook = async () => {
         if (!selectedDate || !selectedTime) {
             Alert.alert('Select schedule', 'Please choose a date and time before booking.');
             return;
         }
-        Alert.alert(
-            'Booking Confirmed 🎉',
-            `Your session with ${doctor.name} is set for ${selectedDate.label} ${selectedDate.day} at ${selectedTime.time}.`,
-            [{ text: 'Done', onPress: () => navigation.goBack() }]
-        );
+        
+        setIsBooking(true);
+        try {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(selectedDate.day).padStart(2, '0');
+            const time = selectedTime.time + ":00";
+            // Mock timezone to +08:00 for the API
+            const scheduled_at = `${year}-${month}-${day}T${time}+08:00`;
+            
+            await api.post('/consultations', {
+                doctor_id: doctor.id,
+                scheduled_at,
+                symptoms: "Regular check-up",
+                notes: "Booked from app"
+            });
+
+            Alert.alert(
+                'Booking Confirmed 🎉',
+                `Your session with ${doctor.name} is set for ${selectedDate.label} ${selectedDate.day} at ${selectedTime.time}.`,
+                [{ text: 'Done', onPress: () => navigation.goBack() }]
+            );
+        } catch (e) {
+            Alert.alert('Error', e.message || 'Failed to book consultation');
+        } finally {
+            setIsBooking(false);
+        }
     };
 
     const isReady = selectedDate && selectedTime;
@@ -202,13 +228,16 @@ export default function DoctorDetailScreen({ route, navigation }) {
                     )}
                 </View>
                 <TouchableOpacity
-                    style={[styles.bookBtn, !isReady && styles.bookBtnOff]}
+                    style={[styles.bookBtn, !isReady && styles.bookBtnOff, isBooking && { opacity: 0.7 }]}
                     onPress={handleBook}
                     activeOpacity={0.9}
+                    disabled={!isReady || isBooking}
                 >
-                    <Text style={styles.bookBtnText}>
-                        {isReady ? 'Confirm Booking' : 'Select Date & Time'}
-                    </Text>
+                    {isBooking ? <ActivityIndicator color="#fff" /> : (
+                        <Text style={styles.bookBtnText}>
+                            {isReady ? 'Confirm Booking' : 'Select Date & Time'}
+                        </Text>
+                    )}
                 </TouchableOpacity>
             </View>
         </SafeAreaView>

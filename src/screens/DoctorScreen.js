@@ -11,69 +11,50 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, Star, ChevronRight, Clock, Wifi } from 'lucide-react-native';
 import { DoctorListSkeleton } from '../components/Skeleton';
+import api from '../services/api';
 
-const DOCTORS = [
-  {
-    id: 1,
-    name: 'Dr. Sarah Jenkins',
-    specialty: 'Endocrinologist',
-    rating: 4.9,
-    reviews: 120,
-    avatar: 'https://i.pravatar.cc/150?img=32',
-    experience: '10 yrs',
-    patients: '1.2k',
-    location: 'Online',
-    duration: '45 min',
-    price: '$45',
-    available: true,
-    about:
-      'Board-certified endocrinologist specializing in diabetes management. Helps patients understand their blood sugar patterns and create sustainable lifestyle strategies.',
-  },
-  {
-    id: 2,
-    name: 'Dr. Michael Chen',
-    specialty: 'Nutritionist',
-    rating: 4.7,
-    reviews: 85,
-    avatar: 'https://i.pravatar.cc/150?img=12',
-    experience: '8 yrs',
-    patients: '900+',
-    location: 'Online',
-    duration: '30 min',
-    price: '$35',
-    available: true,
-    about:
-      'Clinical nutritionist focused on low-glycemic diets and meal planning for diabetic patients. Tailors practical, evidence-based nutrition plans to fit every lifestyle.',
-  },
-  {
-    id: 3,
-    name: 'Dr. Amara Osei',
-    specialty: 'Internist',
-    rating: 4.8,
-    reviews: 64,
-    avatar: 'https://i.pravatar.cc/150?img=47',
-    experience: '12 yrs',
-    patients: '2k+',
-    location: 'Online',
-    duration: '60 min',
-    price: '$55',
-    available: false,
-    about:
-      'Experienced internist with a special interest in metabolic disorders and preventive care for Type 1 and Type 2 diabetes patients.',
-  },
-];
+// DOCTORS mock removed, fetched from API now
 
 export default function DoctorScreen({ navigation }) {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [doctors, setDoctors] = useState([]);
 
   useEffect(() => {
-    // Simulate fetch — replace with real API call when available
-    const t = setTimeout(() => setLoading(false), 800);
-    return () => clearTimeout(t);
+    fetchDoctors();
   }, []);
 
-  const filtered = DOCTORS.filter(
+  const fetchDoctors = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/doctors');
+      if (res && res.data) {
+        const formatted = res.data.map(d => ({
+          id: d.id,
+          name: d.user?.name || `Dr. (ID: ${d.user_id})`,
+          specialty: d.specialization,
+          rating: 4.8,
+          reviews: 100,
+          avatar: `https://i.pravatar.cc/150?img=${(d.id * 10) % 70}`,
+          experience: `${d.experience_years} yrs`,
+          patients: '1k+',
+          location: 'Online',
+          duration: '45 min',
+          price: `Rp${(d.fee_amount/1000).toFixed(0)}k`,
+          available: d.status === 'online',
+          about: 'Specialist focused on diabetes and metabolic health.',
+          raw: d
+        }));
+        setDoctors(formatted);
+      }
+    } catch (e) {
+      console.warn('Failed to fetch doctors', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filtered = doctors.filter(
     d =>
       d.name.toLowerCase().includes(query.toLowerCase()) ||
       d.specialty.toLowerCase().includes(query.toLowerCase())

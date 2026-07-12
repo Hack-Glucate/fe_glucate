@@ -47,9 +47,9 @@ export default function ProfileScreen({ navigation }) {
           goToLogin();
           return;
         }
-        const data = await fetchMe(token);
+        const data = await fetchMe();
         console.log('[Profile] fetchMe result:', data);
-        if (!cancelled) setUser(data);
+        if (!cancelled) setUser(data.user);
       } catch (e) {
         console.warn('[Profile] fetchMe error:', e.message);
         if (!cancelled) setError(e.message ?? 'Failed to load profile.');
@@ -84,6 +84,12 @@ export default function ProfileScreen({ navigation }) {
             <Text style={styles.headerTitle}>Profile</Text>
           </View>
           <ProfileSkeleton />
+          
+          {/* Logout button during loading just in case it hangs */}
+          <TouchableOpacity style={[styles.logoutButton, { marginTop: 40 }]} onPress={async () => { await clearAuth(); goToLogin(); }}>
+            <LogOut size={20} color="#ef4444" />
+            <Text style={styles.logoutText}>Force Logout</Text>
+          </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
     );
@@ -97,6 +103,11 @@ export default function ProfileScreen({ navigation }) {
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryBtn} onPress={() => { setError(''); setLoading(true); }}>
             <Text style={styles.retryBtnText}>Retry</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity style={[styles.logoutButton, { marginTop: 20, width: '100%' }]} onPress={async () => { await clearAuth(); goToLogin(); }}>
+            <LogOut size={20} color="#ef4444" />
+            <Text style={styles.logoutText}>Logout</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>

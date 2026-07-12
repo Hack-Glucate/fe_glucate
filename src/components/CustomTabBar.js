@@ -11,19 +11,29 @@ const TABS_COUNT = 5;
 const PILL_WIDTH = width - 40;
 const PILL_TAB_WIDTH = PILL_WIDTH / TABS_COUNT;
 
-const SVG_WIDTH = PILL_TAB_WIDTH * 2;
-const CURVE_DEPTH = 46; // Deeper for more bottom gap
-const CURVE_WIDTH = 100; // Wider for more side gap
+const CURVE_DEPTH = 46;
+const CURVE_WIDTH = 100;
 
-const center = SVG_WIDTH / 2;
-const p1 = center - (CURVE_WIDTH / 2); 
-const p4 = center + (CURVE_WIDTH / 2);
+const HUGE_WIDTH = width * 3;
+const CX = HUGE_WIDTH / 2;
+const p1 = CX - (CURVE_WIDTH / 2);
+const p4 = CX + (CURVE_WIDTH / 2);
 
-// Relaxed bezier curve for a more spacious, elegant dip
-const pathData = `
+const fillPathData = `
+  M 0 0
+  L ${p1} 0
+  C ${p1 + 16} 0, ${CX - 32} ${CURVE_DEPTH}, ${CX} ${CURVE_DEPTH}
+  C ${CX + 32} ${CURVE_DEPTH}, ${p4 - 16} 0, ${p4} 0
+  L ${HUGE_WIDTH} 0
+  L ${HUGE_WIDTH} ${TAB_BAR_HEIGHT + 10}
+  L 0 ${TAB_BAR_HEIGHT + 10}
+  Z
+`;
+
+const strokePathData = `
   M ${p1} 0
-  C ${p1 + 16} 0, ${center - 32} ${CURVE_DEPTH}, ${center} ${CURVE_DEPTH}
-  C ${center + 32} ${CURVE_DEPTH}, ${p4 - 16} 0, ${p4} 0
+  C ${p1 + 16} 0, ${CX - 32} ${CURVE_DEPTH}, ${CX} ${CURVE_DEPTH}
+  C ${CX + 32} ${CURVE_DEPTH}, ${p4 - 16} 0, ${p4} 0
 `;
 
 const getIconForRoute = (routeName) => {
@@ -111,21 +121,25 @@ export default function CustomTabBar({ state, descriptors, navigation }) {
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom + 20 }]}>
       
-      {/* Layer 1: The Shadow of the Pill */}
-      <View style={[styles.pillShadow, { bottom: insets.bottom + 20 }]} />
-
-      {/* Layer 2: The Clipped White Pill (Clips the top of the SVG so it blends perfectly) */}
-      <View style={[styles.pillBackground, { bottom: insets.bottom + 20 }]}>
+      {/* The Shadow Caster (iOS only, no backgroundColor so it wraps the clipped shape perfectly) */}
+      <View style={[styles.shadowCaster, { bottom: insets.bottom + 20 }]}>
+        
+        {/* Layer 2: The Clipped Transparent Pill (Shows the true cutout) */}
+        <View style={styles.pillBackground}>
         <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: animatedX }] }]}>
           
           <Svg 
-            width={SVG_WIDTH} 
-            height={CURVE_DEPTH + 10} 
-            style={{ position: 'absolute', left: -center, top: -1.5 }}
+            width={HUGE_WIDTH} 
+            height={TAB_BAR_HEIGHT + 10} 
+            style={{ position: 'absolute', left: -CX, top: 0 }}
           >
             <Path 
-              d={pathData} 
-              fill="#f8fafc" 
+              d={fillPathData} 
+              fill="#ffffff" 
+            />
+            <Path 
+              d={strokePathData} 
+              fill="none" 
               stroke="#14b8a6" 
               strokeWidth="3" 
             />
@@ -133,6 +147,7 @@ export default function CustomTabBar({ state, descriptors, navigation }) {
 
         </Animated.View>
       </View>
+    </View>
 
       {/* Layer 3: The Floating Teal Circle */}
       <Animated.View style={[styles.slidingContainer, { transform: [{ translateX: animatedX }] }]}>
@@ -178,33 +193,26 @@ export default function CustomTabBar({ state, descriptors, navigation }) {
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    backgroundColor: '#f8fafc',
+    backgroundColor: 'transparent',
     paddingTop: 10,
     elevation: 0, 
   },
-  pillShadow: {
+  shadowCaster: {
     position: 'absolute',
-    top: 10,
     left: 20,
     right: 20,
-    backgroundColor: '#ffffff',
-    borderRadius: 35, 
+    height: TAB_BAR_HEIGHT,
     shadowColor: '#14b8a6',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.12,
     shadowRadius: 24,
-    elevation: 4, 
     zIndex: 3,
   },
   pillBackground: {
-    position: 'absolute',
-    top: 10,
-    left: 20,
-    right: 20,
-    backgroundColor: '#ffffff',
+    flex: 1,
+    backgroundColor: 'transparent',
     borderRadius: 35, 
     overflow: 'hidden',
-    zIndex: 4,
   },
   strokeCircle: {
     position: 'absolute',
@@ -222,7 +230,7 @@ const styles = StyleSheet.create({
     width: 78,
     height: 78,
     borderRadius: 39,
-    backgroundColor: '#f8fafc', 
+    backgroundColor: 'transparent', 
   },
   slidingContainer: {
     position: 'absolute',

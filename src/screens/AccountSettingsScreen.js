@@ -18,7 +18,7 @@ export default function AccountSettingsScreen({ navigation }) {
         {/* Profile Section */}
         <Text style={styles.sectionTitle}>Profile</Text>
         <View style={styles.card}>
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => navigation.navigate('EditProfile')}>
             <View style={styles.menuItemLeft}>
               <User size={22} color="#64748b" />
               <Text style={styles.menuItemText}>Edit Personal Info</Text>

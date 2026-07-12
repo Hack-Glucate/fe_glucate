@@ -184,7 +184,7 @@ export default function ChatScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
   keyboardView: { flex: 1 },
-  header: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 16, backgroundColor: '#f8fafc', borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
+  header: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 16, backgroundColor: '#f8fafc' },
   headerTitle: { fontSize: 24, fontWeight: '800', color: '#0f172a', letterSpacing: -0.4 },
   
   chatScroll: { padding: 24, gap: 20, paddingBottom: 20 },
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   typingContainer: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 10 },
   typingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#94a3b8' },
   
-  bottomSection: { backgroundColor: 'transparent' },
+  bottomSection: { backgroundColor: '#f8fafc' },
   
   // Suggestions
   suggestionsContainer: { 
