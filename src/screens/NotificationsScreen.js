@@ -1,46 +1,63 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, Droplet, Utensils, Award, CheckCheck } from 'lucide-react-native';
+import { Bell, Droplet, Utensils, Award, CheckCheck, Info } from 'lucide-react-native';
 import Header from '../components/Header';
+import { getNotifications, markNotificationAsRead } from '../services/notifications';
 
 export default function NotificationsScreen({ navigation }) {
-  const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      type: 'reminder',
-      title: 'Time to log your lunch!',
-      message: 'Keep your streak alive. What did you eat today?',
-      time: '10 mins ago',
-      read: false,
-      icon: <Utensils size={20} color="#14b8a6" />
-    },
-    {
-      id: 2,
-      type: 'alert',
-      title: 'Hydration Check',
-      message: 'You have only drank 1.2L today. Try to drink another glass of water soon.',
-      time: '2 hours ago',
-      read: false,
-      icon: <Droplet size={20} color="#3b82f6" />
-    },
-    {
-      id: 3,
-      type: 'achievement',
-      title: 'Sugar Goal Met!',
-      message: 'Great job! You stayed under your 50g sugar limit yesterday.',
-      time: 'Yesterday',
-      read: true,
-      icon: <Award size={20} color="#d97706" />
-    }
-  ]);
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const markAllAsRead = () => {
-    setNotifications(notifications.map(n => ({ ...n, read: true })));
+  const fetchNotifs = async () => {
+    try {
+      const data = await getNotifications();
+      setNotifications(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.warn("Failed to fetch notifications:", err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   };
 
-  const markAsRead = (id) => {
+  useEffect(() => {
+    fetchNotifs();
+  }, []);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchNotifs();
+  }, []);
+
+  const markAllAsRead = () => {
+    // Optimistic UI update
+    setNotifications(notifications.map(n => ({ ...n, read: true })));
+    // Real implementation would call API for all unread
+  };
+
+  const markAsRead = async (id, isRead) => {
+    if (isRead) return;
+    
+    // Optimistic UI
     setNotifications(notifications.map(n => (n.id === id ? { ...n, read: true } : n)));
+    
+    try {
+      await markNotificationAsRead(id);
+    } catch (e) {
+      // Revert if failed
+      setNotifications(notifications.map(n => (n.id === id ? { ...n, read: false } : n)));
+    }
+  };
+
+  const getIcon = (type) => {
+    switch (type?.toLowerCase()) {
+      case 'reminder': return <Utensils size={20} color="#14b8a6" />;
+      case 'alert': return <Droplet size={20} color="#3b82f6" />;
+      case 'achievement': return <Award size={20} color="#d97706" />;
+      default: return <Bell size={20} color="#64748b" />;
+    }
   };
 
   return (
@@ -55,26 +72,39 @@ export default function NotificationsScreen({ navigation }) {
         }
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {notifications.map((notif) => (
-          <TouchableOpacity 
-            key={notif.id} 
-            style={[styles.notificationCard, !notif.read && styles.unreadCard]}
-            activeOpacity={0.8}
-            onPress={() => markAsRead(notif.id)}
-          >
-            <View style={[styles.iconCircle, !notif.read && styles.unreadIconCircle]}>
-              {notif.icon}
-            </View>
-            <View style={styles.content}>
-              <View style={styles.titleRow}>
-                <Text style={[styles.title, !notif.read && styles.unreadTitle]}>{notif.title}</Text>
-                <Text style={styles.time}>{notif.time}</Text>
+      <ScrollView 
+        contentContainerStyle={styles.scrollContent} 
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#14b8a6" />}
+      >
+        {loading ? (
+          <ActivityIndicator size="large" color="#14b8a6" style={{ marginTop: 40 }} />
+        ) : notifications.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Bell size={48} color="#94a3b8" />
+            <Text style={styles.emptyText}>No new notifications</Text>
+          </View>
+        ) : (
+          notifications.map((notif) => (
+            <TouchableOpacity 
+              key={notif.id || Math.random().toString()} 
+              style={[styles.notificationCard, !notif.read && styles.unreadCard]}
+              activeOpacity={0.8}
+              onPress={() => markAsRead(notif.id, notif.read)}
+            >
+              <View style={[styles.iconCircle, !notif.read && styles.unreadIconCircle]}>
+                {getIcon(notif.type)}
               </View>
-              <Text style={styles.message}>{notif.message}</Text>
-            </View>
-          </TouchableOpacity>
-        ))}
+              <View style={styles.content}>
+                <View style={styles.titleRow}>
+                  <Text style={[styles.title, !notif.read && styles.unreadTitle]}>{notif.title || 'Notification'}</Text>
+                  <Text style={styles.time}>{notif.time || ''}</Text>
+                </View>
+                <Text style={styles.message}>{notif.message || ''}</Text>
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -84,6 +114,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#ffffff' },
   markReadText: { fontSize: 13, fontWeight: '600', color: '#14b8a6' },
   scrollContent: { padding: 24, gap: 16 },
+  emptyState: { alignItems: 'center', marginTop: 60, opacity: 0.6 },
+  emptyText: { marginTop: 16, fontSize: 16, fontWeight: '500', color: '#64748b' },
   notificationCard: {
     flexDirection: 'row',
     gap: 16,

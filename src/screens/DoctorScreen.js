@@ -12,71 +12,32 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, Star, ChevronRight, Clock, Wifi } from 'lucide-react-native';
 import { DoctorListSkeleton } from '../components/Skeleton';
 
-const DOCTORS = [
-  {
-    id: 1,
-    name: 'Dr. Sarah Jenkins',
-    specialty: 'Endocrinologist',
-    rating: 4.9,
-    reviews: 120,
-    avatar: 'https://i.pravatar.cc/150?img=32',
-    experience: '10 yrs',
-    patients: '1.2k',
-    location: 'Online',
-    duration: '45 min',
-    price: '$45',
-    available: true,
-    about:
-      'Board-certified endocrinologist specializing in diabetes management. Helps patients understand their blood sugar patterns and create sustainable lifestyle strategies.',
-  },
-  {
-    id: 2,
-    name: 'Dr. Michael Chen',
-    specialty: 'Nutritionist',
-    rating: 4.7,
-    reviews: 85,
-    avatar: 'https://i.pravatar.cc/150?img=12',
-    experience: '8 yrs',
-    patients: '900+',
-    location: 'Online',
-    duration: '30 min',
-    price: '$35',
-    available: true,
-    about:
-      'Clinical nutritionist focused on low-glycemic diets and meal planning for diabetic patients. Tailors practical, evidence-based nutrition plans to fit every lifestyle.',
-  },
-  {
-    id: 3,
-    name: 'Dr. Amara Osei',
-    specialty: 'Internist',
-    rating: 4.8,
-    reviews: 64,
-    avatar: 'https://i.pravatar.cc/150?img=47',
-    experience: '12 yrs',
-    patients: '2k+',
-    location: 'Online',
-    duration: '60 min',
-    price: '$55',
-    available: false,
-    about:
-      'Experienced internist with a special interest in metabolic disorders and preventive care for Type 1 and Type 2 diabetes patients.',
-  },
-];
+import { getDoctors } from '../services/doctor';
 
 export default function DoctorScreen({ navigation }) {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
+  const [doctors, setDoctors] = useState([]);
+
   useEffect(() => {
-    // Simulate fetch — replace with real API call when available
-    const t = setTimeout(() => setLoading(false), 800);
-    return () => clearTimeout(t);
+    let cancelled = false;
+    getDoctors().then(data => {
+      if (!cancelled) {
+         setDoctors(data);
+         setLoading(false);
+      }
+    }).catch(e => {
+       console.warn('Failed to load doctors:', e.message);
+       if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
   }, []);
 
-  const filtered = DOCTORS.filter(
+  const filtered = doctors.filter(
     d =>
-      d.name.toLowerCase().includes(query.toLowerCase()) ||
-      d.specialty.toLowerCase().includes(query.toLowerCase())
+      (d.name || '').toLowerCase().includes((query || '').toLowerCase()) ||
+      (d.specialty || '').toLowerCase().includes((query || '').toLowerCase())
   );
 
   if (loading) {
@@ -122,9 +83,9 @@ export default function DoctorScreen({ navigation }) {
 
         {/* Doctor Cards */}
         <View style={styles.list}>
-          {filtered.map(doctor => (
+          {filtered.map((doctor, index) => (
             <TouchableOpacity
-              key={doctor.id}
+              key={doctor.id || doctor.ID || index.toString()}
               onPress={() => navigation.navigate('DoctorDetail', { doctor })}
               activeOpacity={0.88}
               style={styles.card}

@@ -1,19 +1,66 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useEffect, useState, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Activity, Calendar, Clock, ChevronRight, Droplet, Plus } from 'lucide-react-native';
+import { Activity, Calendar, Clock, Droplet, Plus } from 'lucide-react-native';
 import Header from '../components/Header';
-
-const LOGS = [
-  { id: '1', date: 'Oct 24, 2026', time: '08:00 AM', type: 'Fasting', value: 95, status: 'Normal' },
-  { id: '2', date: 'Oct 23, 2026', time: '02:30 PM', type: 'After Meal', value: 142, status: 'High' },
-  { id: '3', date: 'Oct 23, 2026', time: '07:45 AM', type: 'Fasting', value: 102, status: 'Normal' },
-  { id: '4', date: 'Oct 22, 2026', time: '08:10 PM', type: 'After Meal', value: 120, status: 'Normal' },
-  { id: '5', date: 'Oct 22, 2026', time: '06:30 AM', type: 'Fasting', value: 72, status: 'Low' },
-  { id: '6', date: 'Oct 21, 2026', time: '01:15 PM', type: 'After Meal', value: 155, status: 'High' },
-];
+import { getBloodSugarLogs } from '../services/logs';
+import { DataHub } from '../services/dataHub';
 
 export default function BloodSugarLogsScreen({ navigation }) {
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [glucoseValue, setGlucoseValue] = useState('');
+  const [addModalVisible, setAddModalVisible] = useState(false);
+
+  const fetchLogs = async () => {
+    try {
+      const data = await getBloodSugarLogs();
+      // Ensure it's an array
+      setLogs(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.warn("Failed to fetch blood sugar logs:", err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLogs();
+  }, []);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchLogs();
+  }, []);
+
+  const handleAddLog = async () => {
+      if (!glucoseValue) {
+          Alert.alert('Error', 'Please enter a glucose value.');
+          return;
+      }
+
+      try {
+          const parsedValue = parseInt(glucoseValue, 10);
+          
+          // Menggunakan DataHub untuk mendistribusikan ke Backend, AI, dan Blockchain
+          const result = await DataHub.distributeBloodSugarLog({
+              value: parsedValue,
+              measured_at: new Date().toISOString()
+          });
+
+          console.log("Distribute Result:", result);
+
+          // Refetch data
+          fetchLogs();
+          setAddModalVisible(false);
+          setGlucoseValue('');
+      } catch (error) {
+          Alert.alert('Error', error.message || 'Failed to add log');
+      }
+  };
+
   const getStatusColor = (status) => {
     switch (status) {
       case 'Normal': return { bg: '#dcfce7', text: '#16a34a' }; // Green
@@ -23,6 +70,12 @@ export default function BloodSugarLogsScreen({ navigation }) {
     }
   };
 
+  const calculateAverage = () => {
+    if (!logs || logs.length === 0) return '--';
+    const sum = logs.reduce((acc, curr) => acc + (curr.value || 0), 0);
+    return Math.round(sum / logs.length);
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <Header title="Blood Sugar Logs" rightComponent={
@@ -30,57 +83,71 @@ export default function BloodSugarLogsScreen({ navigation }) {
             <Plus size={20} color="#0f172a" />
         </TouchableOpacity>
       } />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        contentContainerStyle={styles.scrollContent} 
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#14b8a6" />}
+      >
         
         {/* Summary Card */}
         <View style={styles.summaryCard}>
             <View style={styles.summaryHeader}>
                 <Activity size={24} color="#14b8a6" />
-                <Text style={styles.summaryTitle}>Weekly Average</Text>
+                <Text style={styles.summaryTitle}>Average</Text>
             </View>
             <View style={styles.summaryValueContainer}>
-                <Text style={styles.summaryValue}>114</Text>
+                <Text style={styles.summaryValue}>{calculateAverage()}</Text>
                 <Text style={styles.summaryUnit}>mg/dL</Text>
             </View>
-            <Text style={styles.summarySubtitle}>Your blood sugar is mostly stable this week.</Text>
+            <Text style={styles.summarySubtitle}>Keep logging to see your trends.</Text>
         </View>
 
         {/* History List */}
         <Text style={styles.sectionTitle}>Recent Logs</Text>
-        <View style={styles.listContainer}>
-          {LOGS.map((log) => {
-            const colors = getStatusColor(log.status);
-            return (
-              <TouchableOpacity key={log.id} style={styles.logCard} activeOpacity={0.8}>
-                <View style={styles.logLeft}>
-                  <View style={styles.iconContainer}>
-                    <Droplet size={20} color="#ef4444" fill="#ef4444" />
-                  </View>
-                  <View style={styles.logInfo}>
-                    <Text style={styles.logType}>{log.type}</Text>
-                    <View style={styles.dateTimeRow}>
-                        <Calendar size={12} color="#94a3b8" />
-                        <Text style={styles.dateTimeText}>{log.date}</Text>
-                        <View style={styles.dot} />
-                        <Clock size={12} color="#94a3b8" />
-                        <Text style={styles.dateTimeText}>{log.time}</Text>
+        
+        {loading ? (
+          <ActivityIndicator size="large" color="#14b8a6" style={{ marginTop: 20 }} />
+        ) : logs.length === 0 ? (
+          <View style={{ alignItems: 'center', marginTop: 40, opacity: 0.5 }}>
+            <Droplet size={48} color="#94a3b8" />
+            <Text style={{ marginTop: 16, color: '#64748b', fontSize: 16, fontWeight: '500' }}>No logs found</Text>
+          </View>
+        ) : (
+          <View style={styles.listContainer}>
+            {logs.map((log) => {
+              const colors = getStatusColor(log.status);
+              return (
+                <TouchableOpacity key={log.id || Math.random().toString()} style={styles.logCard} activeOpacity={0.8}>
+                  <View style={styles.logLeft}>
+                    <View style={styles.iconContainer}>
+                      <Droplet size={20} color="#ef4444" fill="#ef4444" />
+                    </View>
+                    <View style={styles.logInfo}>
+                      <Text style={styles.logType}>{log.type || 'Log'}</Text>
+                      <View style={styles.dateTimeRow}>
+                          <Calendar size={12} color="#94a3b8" />
+                          <Text style={styles.dateTimeText}>{log.date || 'Unknown'}</Text>
+                          <View style={styles.dot} />
+                          <Clock size={12} color="#94a3b8" />
+                          <Text style={styles.dateTimeText}>{log.time || '--'}</Text>
+                      </View>
                     </View>
                   </View>
-                </View>
 
-                <View style={styles.logRight}>
-                  <View style={styles.valueRow}>
-                    <Text style={styles.logValue}>{log.value}</Text>
-                    <Text style={styles.logUnit}>mg/dL</Text>
+                  <View style={styles.logRight}>
+                    <View style={styles.valueRow}>
+                      <Text style={styles.logValue}>{log.value || 0}</Text>
+                      <Text style={styles.logUnit}>mg/dL</Text>
+                    </View>
+                    <View style={[styles.badge, { backgroundColor: colors.bg }]}>
+                      <Text style={[styles.badgeText, { color: colors.text }]}>{log.status || 'Unknown'}</Text>
+                    </View>
                   </View>
-                  <View style={[styles.badge, { backgroundColor: colors.bg }]}>
-                    <Text style={[styles.badgeText, { color: colors.text }]}>{log.status}</Text>
-                  </View>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
         
       </ScrollView>
     </SafeAreaView>

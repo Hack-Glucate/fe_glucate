@@ -18,7 +18,9 @@ import {
   CheckCircle,
   BarChart2,
   RefreshCw,
+  Camera
 } from 'lucide-react-native';
+// Removing AI API and logs from here because they will be in ScanDetailScreen
 
 // ─── Color Tokens (matches Glucate design system) ──────────────────────────
 const C = {
@@ -47,6 +49,8 @@ export default function ScanScreen({ navigation }) {
   const [isScanning, setIsScanning] = useState(true);
   const [scannedCode, setScannedCode] = useState(null);
   const isHandlingRef = useRef(false);
+
+  const cameraRef = useRef(null);
 
   // Animated scan line (bounce up & down inside the frame)
   const scanAnim = useRef(new Animated.Value(0)).current;
@@ -93,7 +97,6 @@ export default function ScanScreen({ navigation }) {
     return () => scanLoop.current?.stop();
   }, [isScanning]);
 
-  // Animate result card in
   useEffect(() => {
     if (scannedCode) {
       resultFade.setValue(0);
@@ -121,9 +124,10 @@ export default function ScanScreen({ navigation }) {
     setIsScanning(true);
   };
 
-  const handleClose = () => {
-    setIsScanning(false);
-    navigation?.goBack?.();
+  const goToDetail = () => {
+    if (scannedCode) {
+        navigation.navigate('ScanDetail', { barcode: scannedCode.code });
+    }
   };
 
   // ─── Permission loading ───────────────────────────────────────────────────
@@ -197,6 +201,7 @@ export default function ScanScreen({ navigation }) {
 
         {/* Camera live view */}
         <CameraView
+          ref={cameraRef}
           style={StyleSheet.absoluteFillObject}
           facing="back"
           enableTorch={torchOn}
@@ -237,9 +242,9 @@ export default function ScanScreen({ navigation }) {
           <View style={styles.hintPill}>
             <Text style={styles.hintText}>
               {scannedCode
-                ? 'Barcode detected!'
+                ? 'Scan complete!'
                 : isScanning
-                  ? 'Point camera at a barcode…'
+                  ? 'Point camera at a barcode'
                   : 'Press the button to scan'}
             </Text>
           </View>
@@ -257,16 +262,19 @@ export default function ScanScreen({ navigation }) {
 
         {/* Scanned Result Card (appears after scan) */}
         {scannedCode ? (
-          <Animated.View style={[styles.resultCard, { opacity: resultFade, transform: [{ translateY: resultSlide }] }]}>
-            <View style={styles.resultIconWrap}>
-              <CheckCircle size={22} color={C.teal} />
-            </View>
-            <View style={styles.resultText}>
-              <Text style={styles.resultLabel}>Barcode Detected</Text>
-              <Text style={styles.resultCode} numberOfLines={1}>{scannedCode.code}</Text>
-              <Text style={styles.resultType}>{scannedCode.symbology}</Text>
-            </View>
-          </Animated.View>
+          <TouchableOpacity onPress={goToDetail} activeOpacity={0.9}>
+              <Animated.View style={[styles.resultCard, { opacity: resultFade, transform: [{ translateY: resultSlide }] }]}>
+                <View style={styles.resultIconWrap}>
+                  <CheckCircle size={22} color={C.teal} />
+                </View>
+                <View style={styles.resultText}>
+                    <Text style={styles.resultLabel}>Barcode Detected</Text>
+                    <Text style={styles.resultCode} numberOfLines={1}>{scannedCode.code}</Text>
+                    <Text style={styles.resultType}>{scannedCode.symbology}</Text>
+                </View>
+                <ChevronRight size={20} color={C.muted} />
+              </Animated.View>
+          </TouchableOpacity>
         ) : (
           <View style={styles.tipCard}>
             <View style={styles.tipIconWrap}>
@@ -275,17 +283,17 @@ export default function ScanScreen({ navigation }) {
             <View style={{ flex: 1 }}>
               <Text style={styles.tipTitle}>How to Use</Text>
               <Text style={styles.tipDesc}>
-                Point the camera at a food product barcode to automatically view its nutrition information.
+                Point the camera at a food product's barcode to check its nutrition information.
               </Text>
             </View>
           </View>
         )}
 
         {/* Action Buttons */}
-        {scannedCode ? (
+        {scannedCode && (
           <View style={styles.actions}>
-            <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.88}>
-              <Text style={styles.primaryBtnText}>View Nutrition Info</Text>
+            <TouchableOpacity style={styles.primaryBtn} onPress={goToDetail} activeOpacity={0.88}>
+              <Text style={styles.primaryBtnText}>Check Nutrition Info</Text>
               <ChevronRight size={18} color={C.white} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.outlineBtn} onPress={handleScanAgain} activeOpacity={0.8}>
@@ -293,7 +301,7 @@ export default function ScanScreen({ navigation }) {
               <Text style={styles.outlineBtnText}>Scan Again</Text>
             </TouchableOpacity>
           </View>
-        ) : null}
+        )}
       </View>
     </SafeAreaView>
   );

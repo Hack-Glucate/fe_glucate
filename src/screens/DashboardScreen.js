@@ -1,15 +1,26 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { getSugarLimit, getToken } from '../services/storage';
-import { fetchMe } from '../services/auth';
-import { ArrowRight, Bell } from 'lucide-react-native';
+import { getSugarLimit, setSugarLimit as saveSugarLimit } from '../services/storage';
+
+import { fetchUserProfile } from '../services/auth';
+import { ArrowRight, Bell, Sparkles } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { aiApi } from '../services/aiApi';
+import { getDailySummary, getLogs } from '../services/logs';
 
 export default function DashboardScreen({ navigation }) {
   const [sugarLimit, setSugarLimit] = useState(50);
   const [userName, setUserName] = useState('');
+  const [dailySummary, setDailySummary] = useState(null);
+  const [weeklyChart, setWeeklyChart] = useState([
+    { day: 'Mon', value: 0 }, { day: 'Tue', value: 0 }, { day: 'Wed', value: 0 },
+    { day: 'Thu', value: 0 }, { day: 'Fri', value: 0 }, { day: 'Sat', value: 0 }, { day: 'Sun', value: 0 }
+  ]);
+  const [weeklyTotal, setWeeklyTotal] = useState(0);
+  const [debugLogsError, setDebugLogsError] = useState('');
+  const [debugLogsData, setDebugLogsData] = useState('');
 
   useFocusEffect(
     React.useCallback(() => {
@@ -17,18 +28,112 @@ export default function DashboardScreen({ navigation }) {
       
       const loadUser = async () => {
         try {
-          const token = await getToken();
-          if (token) {
-            const data = await fetchMe(token);
-            if (data && data.name) {
-              setUserName(data.name);
-            }
+          const data = await fetchUserProfile();
+          if (data?.user?.name) {
+            setUserName(data.user.name);
+          }
+          if (data?.health_profile?.daily_sugar_target) {
+            setSugarLimit(data.health_profile.daily_sugar_target);
+            saveSugarLimit(data.health_profile.daily_sugar_target);
           }
         } catch (e) {
           console.warn('Failed to load user in Dashboard', e);
         }
       };
+
+
+      const loadPredictionAndChart = async () => {
+        try {
+          const logs = await getLogs(50); // Get recent logs
+          
+          let weekData = [
+            { day: 'Mon', value: 0 }, { day: 'Tue', value: 0 }, { day: 'Wed', value: 0 },
+            { day: 'Thu', value: 0 }, { day: 'Fri', value: 0 }, { day: 'Sat', value: 0 }, { day: 'Sun', value: 0 }
+          ];
+          let totalWeek = 0;
+          
+          // The backend might return an array directly, or an object { logs: [...] }
+          const logsArray = Array.isArray(logs) ? logs : (logs?.logs || logs?.data || []);
+
+          if (logsArray.length > 0) {
+            // Helper for case-insensitive key lookup
+            const getVal = (obj, keys) => {
+              const lowerKeys = keys.map(k => (k || '').toLowerCase());
+              for (const key of Object.keys(obj)) {
+                if (lowerKeys.includes((key || '').toLowerCase())) return obj[key];
+              }
+              return undefined;
+            };
+
+            // Process Weekly Chart
+            const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            logsArray.forEach(log => {
+              const createdAt = getVal(log, ['createdat', 'created_at', 'date']);
+              if (!createdAt) return;
+
+              const d = new Date(createdAt);
+              if (isNaN(d.getDay())) return; // skip invalid dates
+
+              const dayStr = dayNames[d.getDay()];
+              
+              const sugar_per_100g = parseFloat(getVal(log, ['sugar_per_100g', 'sugar_g'])) || 0;
+              const sugar_consumed_raw = getVal(log, ['sugar_consumed', 'sugar', 'total_sugar_g']);
+              const portion = parseFloat(getVal(log, ['portion_grams', 'portion'])) || 100;
+              
+              const sugar = sugar_consumed_raw !== undefined && sugar_consumed_raw !== null 
+                ? parseFloat(sugar_consumed_raw) 
+                : (sugar_per_100g * (portion / 100));
+              
+              const target = weekData.find(wd => wd.day === dayStr);
+              if (target) {
+                target.value += sugar;
+                totalWeek += sugar;
+              }
+            });
+          }
+          
+          // Reorder weekData so today is at the end
+          const todayIdx = new Date().getDay(); // 0 is Sun
+          const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+          const sortedWeekData = [];
+          
+          let startIdx = (todayIdx + 1) % 7;
+          for(let i=0; i<7; i++) {
+            const dStr = dayNames[(startIdx + i) % 7];
+            const dataPoint = weekData.find(w => w.day === dStr);
+            if (dataPoint) {
+                sortedWeekData.push({ day: dStr.charAt(0), value: dataPoint.value, isToday: i === 6 });
+            }
+          }
+          
+          
+          setWeeklyChart(sortedWeekData);
+          setWeeklyTotal(totalWeek);
+          
+          // Debugging in console instead of UI
+          console.log('[DEBUG] Logs fetched successfully:', JSON.stringify(logsArray).substring(0, 200));
+        } catch (e) {
+          console.warn('Failed to fetch logs', e);
+          console.log('[DEBUG] Error fetching logs:', e.message || String(e));
+        }
+      };
+
+      const loadSummary = async () => {
+        try {
+          const summary = await getDailySummary();
+          if (summary) {
+            setDailySummary(summary);
+            // Don't override from backend summary until backend properly saves it.
+            // Just use the local storage value for now.
+          }
+        } catch (e) {
+          console.warn('Failed to load daily summary', e);
+        }
+      };
+
       loadUser();
+      loadPredictionAndChart();
+      loadSummary();
     }, [])
   );
 
@@ -71,14 +176,16 @@ export default function DashboardScreen({ navigation }) {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: '#0f172a' }}>Today's Sugar</Text>
               <Text style={{ fontSize: 14, fontWeight: '600', color: '#64748b' }}>
-                <Text style={{ color: '#14b8a6', fontWeight: '700' }}>32g</Text> / {sugarLimit}g
+                <Text style={{ color: dailySummary?.total_sugar_g > sugarLimit ? '#ef4444' : '#14b8a6', fontWeight: '700' }}>{dailySummary?.total_sugar_g ?? 0}g</Text> / {sugarLimit}g
               </Text>
             </View>
             <View style={{ height: 12, backgroundColor: '#f1f5f9', borderRadius: 6, overflow: 'hidden', marginBottom: 12 }}>
-              <View style={{ height: '100%', backgroundColor: '#14b8a6', borderRadius: 6, width: `${Math.min((32 / sugarLimit) * 100, 100)}%` }} />
+              <View style={{ height: '100%', backgroundColor: dailySummary?.total_sugar_g > sugarLimit ? '#ef4444' : '#14b8a6', borderRadius: 6, width: `${Math.min(((dailySummary?.total_sugar_g ?? 0) / sugarLimit) * 100, 100)}%` }} />
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: '#14b8a6' }}>You are on track today!</Text>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: dailySummary?.total_sugar_g > sugarLimit ? '#ef4444' : '#14b8a6' }}>
+                {dailySummary?.total_sugar_g > sugarLimit ? 'You exceeded your target.' : 'You are on track today!'}
+              </Text>
             </View>
           </View>
 
@@ -86,15 +193,7 @@ export default function DashboardScreen({ navigation }) {
           <View>
             <Text style={{ fontSize: 15, fontWeight: '700', color: '#0f172a', marginBottom: 16 }}>This Week</Text>
             <View style={styles.chartContainer}>
-              {[
-                { day: 'M', value: 45 },
-                { day: 'T', value: 30 },
-                { day: 'W', value: 55, exceed: true }, 
-                { day: 'T', value: 40 },
-                { day: 'F', value: 32 }, 
-                { day: 'S', value: 0 },
-                { day: 'S', value: 0 },
-              ].map((d, i) => (
+              {weeklyChart.map((d, i) => (
                 <View key={i} style={styles.barColumn}>
                   <View style={styles.barBackground}>
                     <View 
@@ -102,23 +201,23 @@ export default function DashboardScreen({ navigation }) {
                         styles.barFill, 
                         { 
                           height: `${Math.min((d.value / sugarLimit) * 100, 100)}%`, 
-                          backgroundColor: d.exceed ? '#ef4444' : (i === 4 ? '#14b8a6' : '#ccfbf1') 
+                          backgroundColor: d.value > sugarLimit ? '#ef4444' : (d.isToday ? '#14b8a6' : '#ccfbf1') 
                         }
                       ]} 
                     />
                   </View>
-                  <Text style={[styles.barLabel, i === 4 && styles.barLabelActive]}>{d.day}</Text>
+                  <Text style={[styles.barLabel, d.isToday && styles.barLabelActive]}>{d.day}</Text>
                 </View>
               ))}
             </View>
 
             <View style={styles.chartFooter}>
               <View>
-                <Text style={styles.chartFooterValue}>202<Text style={styles.chartFooterUnit}>g</Text></Text>
+                <Text style={styles.chartFooterValue}>{weeklyTotal.toFixed(1)}<Text style={styles.chartFooterUnit}>g</Text></Text>
                 <Text style={styles.chartFooterLabel}>Total this week</Text>
               </View>
               <View style={styles.statusBadge}>
-                <Text style={styles.statusTextWeekly}>On Track</Text>
+                <Text style={styles.statusTextWeekly}>{weeklyTotal > sugarLimit * 7 ? 'Warning' : 'On Track'}</Text>
               </View>
             </View>
           </View>
@@ -257,4 +356,16 @@ const styles = StyleSheet.create({
   mealSugarWarning: { fontSize: 14, fontWeight: '700', color: '#ef4444' },
   primaryButton: { backgroundColor: '#14b8a6', padding: 16, borderRadius: 16, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 16 },
   primaryButtonText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
+
+  // AI Card
+  aiCard: { backgroundColor: '#f0fdfa', borderRadius: 24, padding: 20, marginTop: 24, borderWidth: 1, borderColor: '#ccfbf1' },
+  aiHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  aiTitle: { fontSize: 16, fontWeight: '700', color: '#0d9488' },
+  aiContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 16, padding: 16 },
+  aiStat: { flex: 1, alignItems: 'center' },
+  aiValue: { fontSize: 24, fontWeight: '800', color: '#0f172a' },
+  aiUnit: { fontSize: 14, fontWeight: '600', color: '#64748b' },
+  aiLabel: { fontSize: 12, fontWeight: '600', color: '#64748b', marginTop: 4 },
+  aiDivider: { width: 1, height: '80%', backgroundColor: '#e2e8f0' },
+  aiError: { fontSize: 14, color: '#64748b', textAlign: 'center', marginVertical: 10 },
 });

@@ -1,7 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Image, KeyboardAvoidingView, Platform, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Send, Bot, Plus, MessageCircle, Clipboard, Search, Activity, RotateCcw, ChevronLeft } from 'lucide-react-native';
+import { Send, Bot, Plus, MessageCircle, Clipboard, Search, Activity, RotateCcw, ChevronLeft, CheckCircle } from 'lucide-react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { useFocusEffect } from '@react-navigation/native';
+import { aiApi } from '../services/aiApi';
+import { addFoodLog, getDailySummary } from '../services/logs';
 
 const TypingIndicator = () => {
   const dot1 = useRef(new Animated.Value(0.3)).current;
@@ -42,7 +46,28 @@ export default function ChatScreen({ navigation }) {
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [contextData, setContextData] = useState(null);
   const scrollViewRef = useRef(null);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      const fetchContext = async () => {
+        try {
+          const summary = await getDailySummary();
+          if (summary) {
+            setContextData({
+              dailyLimit: summary.sugar_target || 50,
+              todaySugarTotal: summary.total_sugar_g || 0,
+              remainingSugar: Math.max(0, (summary.sugar_target || 50) - (summary.total_sugar_g || 0))
+            });
+          }
+        } catch (e) {
+          console.log('Failed to fetch context for AI:', e);
+        }
+      };
+      fetchContext();
+    }, [])
+  );
 
   const suggestions = [
     { text: "Healthy diet tips", icon: <Activity size={14} color="#14b8a6" /> },
@@ -56,25 +81,81 @@ export default function ChatScreen({ navigation }) {
     setIsTyping(false);
   };
 
-  const sendMessage = (text) => {
-    if (!text.trim()) return;
-    const userMsg = { id: Date.now().toString(), text, sender: 'user' };
+  const sendMessage = async (text, imageUri = null) => {
+    if (!text.trim() && !imageUri) return;
+    
+    const userMsg = { id: Date.now().toString(), text, image: imageUri, sender: 'user' };
     setMessages(prev => [...prev, userMsg]);
     setInputText('');
     setIsTyping(true);
     
-    // Simulate network delay for AI response
-    setTimeout(() => {
-      const botResponses = [
-        "That's a great question! Maintaining a balanced diet is key.",
-        "Based on your profile, it's perfectly normal. Make sure to stay hydrated.",
-        "A medium banana has about 27g of carbs and 14g of sugar.",
-        "It looks like your sugar levels are stable. Keep up the good work!"
-      ];
-      const botMsg = { id: (Date.now() + 1).toString(), text: botResponses[Math.floor(Math.random() * botResponses.length)], sender: 'bot' };
-      setMessages(prev => [...prev, botMsg]);
+    try {
+      if (imageUri) {
+        // Image analysis
+        const chatRes = await aiApi.analyzeFoodImage(imageUri, text);
+        const botMsg = { id: (Date.now() + 1).toString(), text: chatRes.response, sender: 'bot', aiData: chatRes.aiData };
+        setMessages(prev => [...prev, botMsg]);
+      } else {
+        // Text chat
+        const history = messages
+          .filter(m => !m.image)
+          .map(m => ({
+            role: m.sender === 'user' ? 'user' : 'model',
+            parts: [{ text: m.text }]
+          }));
+
+        const chatRes = await aiApi.sendChatText(text, history, contextData);
+        let cleanedResponse = chatRes.response;
+        // Remove markdown bold (**) and other formatting if needed
+        if (cleanedResponse) {
+           cleanedResponse = cleanedResponse.replace(/\*\*/g, '');
+        }
+        const botMsg = { id: (Date.now() + 1).toString(), text: cleanedResponse, sender: 'bot' };
+        setMessages(prev => [...prev, botMsg]);
+      }
+    } catch (e) {
+      console.error('ChatScreen sendMessage error:', e);
+      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), text: "Sorry, the AI is unable to respond right now. Please try again shortly.", sender: 'bot' }]);
+    } finally {
       setIsTyping(false);
-    }, 2500);
+    }
+  };
+
+  const handlePickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      alert('Sorry, we need camera roll permissions to make this work!');
+      return;
+    }
+
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      quality: 0.5,
+    });
+
+    if (!result.canceled) {
+      sendMessage('What food is this?', result.assets[0].uri);
+    }
+  };
+
+  const handleAddToLog = async (aiData) => {
+    try {
+      await addFoodLog({
+        barcode: null,
+        food_name: aiData.food_name,
+        portion_grams: 100,
+        sugar_per_100g: aiData.estimated_sugar_g || 0,
+        carbs_per_100g: aiData.estimated_carbs_g || 0,
+        calories_per_100g: 0,
+        fat_per_100g: 0,
+        protein_per_100g: 0,
+        meal_type: 'snack'
+      });
+      alert('Food logged successfully!');
+    } catch (e) {
+      alert('Failed to log food: ' + e.message);
+    }
   };
 
   return (
@@ -122,7 +203,14 @@ export default function ChatScreen({ navigation }) {
                 )}
                 
                 <View style={[styles.bubble, msg.sender === 'bot' ? styles.botBubble : styles.userBubble]}>
+                  {msg.image && <Image source={{ uri: msg.image }} style={styles.chatImage} />}
                   <Text style={msg.sender === 'bot' ? styles.botText : styles.userText}>{msg.text}</Text>
+                  {msg.aiData && (
+                    <TouchableOpacity style={styles.logButton} onPress={() => handleAddToLog(msg.aiData)}>
+                       <Text style={styles.logButtonText}>Add to Meal Log</Text>
+                       <CheckCircle size={14} color="#ffffff" />
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             ))
@@ -142,18 +230,20 @@ export default function ChatScreen({ navigation }) {
 
         <View style={styles.bottomSection}>
           {/* Suggestion Chips */}
-          <View style={styles.suggestionsContainer}>
-            {suggestions.map((s, idx) => (
-              <TouchableOpacity key={idx} style={styles.suggestionChip} onPress={() => sendMessage(s.text)}>
-                {s.icon}
-                <Text style={styles.suggestionText}>{s.text}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          {messages.length === 0 && (
+            <View style={styles.suggestionsContainer}>
+              {suggestions.map((s, idx) => (
+                <TouchableOpacity key={idx} style={styles.suggestionChip} onPress={() => sendMessage(s.text)}>
+                  {s.icon}
+                  <Text style={styles.suggestionText}>{s.text}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
 
           {/* Input Area */}
           <View style={styles.inputArea}>
-            <TouchableOpacity style={styles.attachButton}>
+            <TouchableOpacity style={styles.attachButton} onPress={handlePickImage}>
               <Plus size={24} color="#64748b" />
             </TouchableOpacity>
             

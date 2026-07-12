@@ -4,15 +4,93 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Utensils, Droplet, Flame, TrendingUp, MinusCircle, PlusCircle, Settings2 } from 'lucide-react-native';
 import { getSugarLimit, setSugarLimit as saveSugarLimit } from '../services/storage';
+import { getLogs, getDailySummary, addWaterLog, updateHealthProfile } from '../services/logs';
+import { aiApi } from '../services/aiApi';
 import Header from '../components/Header';
 
 export default function DetailsScreen({ navigation }) {
   const [sugarLimit, setSugarLimit] = useState(50);
   const [isLimitModalVisible, setLimitModalVisible] = useState(false);
+  const [dailySummary, setDailySummary] = useState(null);
+  const [todayLogs, setTodayLogs] = useState([]);
+  const [insight, setInsight] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useFocusEffect(
     React.useCallback(() => {
-      getSugarLimit().then(limit => setSugarLimit(limit || 50));
+      const loadData = async () => {
+        setIsLoading(true);
+        try {
+          const limit = await getSugarLimit();
+          setSugarLimit(limit || 50);
+
+          const [summaryData, logsData] = await Promise.all([
+            getDailySummary(),
+            getLogs(50)
+          ]);
+
+          if (summaryData) {
+            setDailySummary(summaryData);
+            // We do not override from backend here since backend defaults to 25g
+          }
+
+          if (logsData) {
+            const logsArray = Array.isArray(logsData) ? logsData : (logsData.logs || logsData.data || []);
+            
+            const getVal = (obj, keys) => {
+              const lowerKeys = keys.map(k => (k || '').toLowerCase());
+              for (const key of Object.keys(obj)) {
+                if (lowerKeys.includes((key || '').toLowerCase())) return obj[key];
+              }
+              return undefined;
+            };
+
+            // Filter logs for today
+            const today = new Date().toISOString().split('T')[0];
+            const filtered = logsArray.filter(log => {
+              const createdAt = getVal(log, ['createdat', 'created_at', 'date']);
+              if (!createdAt) return false;
+              const d = new Date(createdAt);
+              if (isNaN(d.getTime())) return false;
+              const logDate = d.toISOString().split('T')[0];
+              return logDate === today;
+            });
+            
+            // Map keys uniformly so rendering works seamlessly
+            const mappedLogs = filtered.map(log => ({
+              ...log,
+              _sugar_per_100g: parseFloat(getVal(log, ['sugar_per_100g', 'sugar_g'])) || 0,
+              _sugar_consumed: getVal(log, ['sugar_consumed', 'sugar', 'total_sugar_g']),
+              _calories_per_100g: parseFloat(getVal(log, ['calories_per_100g'])) || 0,
+              _calories_consumed: getVal(log, ['calories_consumed', 'calories']),
+              _portion: parseFloat(getVal(log, ['portion_grams', 'portion'])) || 100,
+              _createdAt: getVal(log, ['createdat', 'created_at', 'date', 'logged_at']),
+              _food_name: getVal(log, ['food_name', 'foodname', 'name']),
+              _id: getVal(log, ['id', '_id'])
+            }));
+            
+            setTodayLogs(mappedLogs);
+          }
+
+          // Fetch AI Insight
+          try {
+            const currentGlucose = 100; // Default/mock for now if no reading
+            const fastingGlucose = 95;
+            const res = await aiApi.getDailyInsights(currentGlucose, fastingGlucose, false, 2);
+            if (res && res.insights) {
+              setInsight(res.insights);
+            }
+          } catch (insightErr) {
+            console.warn('Failed to fetch AI insights in Details', insightErr);
+          }
+        } catch (e) {
+          console.warn('Error loading details:', e);
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      
+      loadData();
     }, [])
   );
 
@@ -28,6 +106,27 @@ export default function DetailsScreen({ navigation }) {
     saveSugarLimit(newLimit);
   };
 
+  const handleSaveLimit = async () => {
+    setLimitModalVisible(false);
+    try {
+      await updateHealthProfile(sugarLimit);
+    } catch (e) {
+      console.warn("Failed to update health profile in backend:", e);
+    }
+  };
+
+  const handleAddWater = async () => {
+    try {
+      await addWaterLog(500); // hardcoded +500ml for simplicity
+      // Refresh summary
+      const newSummary = await getDailySummary();
+      if (newSummary) setDailySummary(newSummary);
+      alert('Successfully added 500ml water!');
+    } catch (e) {
+      alert('Failed to add water: ' + (e.message || String(e)));
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <Header title="Nutrition Details" />
@@ -38,10 +137,10 @@ export default function DetailsScreen({ navigation }) {
         <View style={[styles.card, { backgroundColor: '#ccfbf1', borderColor: '#ccfbf1' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 }}>
             <TrendingUp size={24} color="#14b8a6" />
-            <Text style={{ fontSize: 18, fontWeight: '700', color: '#0f172a' }}>Great Job Today!</Text>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: '#0f172a' }}>Your Daily AI Insight</Text>
           </View>
           <Text style={{ fontSize: 14, color: '#0f172a', lineHeight: 20 }}>
-            You've kept your sugar intake well below the daily limit. Keep hydrating to maintain your momentum.
+            {insight || "You've kept your sugar intake well below the daily limit. Keep hydrating to maintain your momentum."}
           </Text>
         </View>
 
@@ -62,13 +161,18 @@ export default function DetailsScreen({ navigation }) {
         <View style={styles.statsRow}>
           <View style={[styles.card, styles.statCard]}>
             <Flame size={28} color="#ef4444" style={styles.statIcon} />
-            <Text style={styles.statValue}>1,850</Text>
+            <Text style={styles.statValue}>{dailySummary ? Math.round(dailySummary.total_calories || 0) : 0}</Text>
             <Text style={styles.statLabel}>kcal consumed</Text>
           </View>
           <View style={[styles.card, styles.statCard]}>
             <Droplet size={28} color="#3b82f6" style={styles.statIcon} />
-            <Text style={styles.statValue}>1.2</Text>
+            <Text style={styles.statValue}>
+              {dailySummary && dailySummary.total_water_ml ? (dailySummary.total_water_ml / 1000).toFixed(1) : '--'}
+            </Text>
             <Text style={styles.statLabel}>Liters of water</Text>
+            <TouchableOpacity onPress={handleAddWater} style={{ marginTop: 12, backgroundColor: '#eff6ff', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 }}>
+              <Text style={{ color: '#3b82f6', fontSize: 12, fontWeight: '700' }}>+ 500ml</Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -78,53 +182,48 @@ export default function DetailsScreen({ navigation }) {
         </View>
 
         <View style={styles.mealsContainer}>
-          <View style={[styles.card, styles.mealCard]}>
-            <View style={styles.mealLeft}>
-              <View style={styles.iconCircle}>
-                <Utensils size={20} color="#14b8a6" />
-              </View>
-              <View>
-                <Text style={styles.mealName}>Avocado Toast</Text>
-                <Text style={styles.mealTime}>Breakfast • 8:30 AM</Text>
-              </View>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.mealSugar}>4g sugar</Text>
-              <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>320 kcal</Text>
-            </View>
-          </View>
+          {todayLogs.length > 0 ? (
+            todayLogs.map(log => {
+              const sugar = log._sugar_consumed !== undefined && log._sugar_consumed !== null
+                ? parseFloat(log._sugar_consumed)
+                : log._sugar_per_100g * (log._portion / 100);
+                
+              const calories = log._calories_consumed !== undefined && log._calories_consumed !== null
+                ? parseFloat(log._calories_consumed)
+                : log._calories_per_100g * (log._portion / 100);
+                
+              const isHighSugar = sugar > 10;
+              
+              const dateObj = new Date(log._createdAt);
+              const timeString = isNaN(dateObj.getTime()) ? '--:--' : dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-          <View style={[styles.card, styles.mealCard]}>
-            <View style={styles.mealLeft}>
-              <View style={styles.iconCircle}>
-                <Utensils size={20} color="#14b8a6" />
-              </View>
-              <View>
-                <Text style={styles.mealName}>Matcha Latte</Text>
-                <Text style={styles.mealTime}>Snack • 11:00 AM</Text>
-              </View>
+              return (
+                <View key={log._id || Math.random().toString()} style={[styles.card, styles.mealCard]}>
+                  <View style={styles.mealLeft}>
+                    <View style={styles.iconCircle}>
+                      <Utensils size={20} color="#14b8a6" />
+                    </View>
+                    <View>
+                      <Text style={styles.mealName}>{log._food_name || 'Unknown Food'}</Text>
+                      <Text style={styles.mealTime}>{timeString}</Text>
+                    </View>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={isHighSugar ? styles.mealSugarWarning : styles.mealSugar}>
+                      {sugar.toFixed(1)}g sugar
+                    </Text>
+                    <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                      {Math.round(calories)} kcal
+                    </Text>
+                  </View>
+                </View>
+              );
+            })
+          ) : (
+            <View style={[styles.card, { alignItems: 'center', paddingVertical: 32 }]}>
+              <Text style={{ color: '#64748b', fontSize: 14 }}>Belum ada makanan yang dicatat hari ini.</Text>
             </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.mealSugarWarning}>12g sugar</Text>
-              <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>180 kcal</Text>
-            </View>
-          </View>
-
-          <View style={[styles.card, styles.mealCard]}>
-            <View style={styles.mealLeft}>
-              <View style={styles.iconCircle}>
-                <Utensils size={20} color="#14b8a6" />
-              </View>
-              <View>
-                <Text style={styles.mealName}>Grilled Chicken Salad</Text>
-                <Text style={styles.mealTime}>Lunch • 1:30 PM</Text>
-              </View>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.mealSugar}>2g sugar</Text>
-              <Text style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>450 kcal</Text>
-            </View>
-          </View>
+          )}
         </View>
 
       </ScrollView>
@@ -151,7 +250,7 @@ export default function DetailsScreen({ navigation }) {
                   </TouchableOpacity>
                 </View>
 
-                <TouchableOpacity style={styles.modalDoneButton} onPress={() => setLimitModalVisible(false)}>
+                <TouchableOpacity style={styles.modalDoneButton} onPress={handleSaveLimit}>
                   <Text style={styles.modalDoneButtonText}>Done</Text>
                 </TouchableOpacity>
               </View>

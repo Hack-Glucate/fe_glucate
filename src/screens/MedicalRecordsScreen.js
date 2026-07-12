@@ -1,17 +1,45 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FileText, Download, Filter, Stethoscope, Pill, FlaskConical, ChevronRight } from 'lucide-react-native';
 import Header from '../components/Header';
-
-const RECORDS = [
-  { id: '1', title: 'Comprehensive Blood Test', date: 'Oct 15, 2026', doctor: 'Dr. Sarah Jenkins', type: 'Lab Result', icon: FlaskConical, color: '#3b82f6', bg: '#eff6ff' },
-  { id: '2', title: 'Endocrinology Consultation', date: 'Sep 28, 2026', doctor: 'Dr. Sarah Jenkins', type: 'Consultation', icon: Stethoscope, color: '#14b8a6', bg: '#f0fdfa' },
-  { id: '3', title: 'Metformin Prescription', date: 'Sep 28, 2026', doctor: 'Dr. Sarah Jenkins', type: 'Prescription', icon: Pill, color: '#8b5cf6', bg: '#f5f3ff' },
-  { id: '4', title: 'HbA1c Quarterly Test', date: 'Jul 10, 2026', doctor: 'LabCorp Center', type: 'Lab Result', icon: FlaskConical, color: '#3b82f6', bg: '#eff6ff' },
-];
+import { getMedicalRecords } from '../services/medicalRecords';
 
 export default function MedicalRecordsScreen({ navigation }) {
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchRecords = async () => {
+    try {
+      const data = await getMedicalRecords();
+      setRecords(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.warn("Failed to fetch medical records:", err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRecords();
+  }, []);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchRecords();
+  }, []);
+
+  const getIconData = (type) => {
+    switch (type?.toLowerCase()) {
+      case 'lab result': return { icon: FlaskConical, color: '#3b82f6', bg: '#eff6ff' };
+      case 'consultation': return { icon: Stethoscope, color: '#14b8a6', bg: '#f0fdfa' };
+      case 'prescription': return { icon: Pill, color: '#8b5cf6', bg: '#f5f3ff' };
+      default: return { icon: FileText, color: '#64748b', bg: '#f1f5f9' };
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <Header title="Medical Records" rightComponent={
@@ -19,56 +47,69 @@ export default function MedicalRecordsScreen({ navigation }) {
             <Filter size={20} color="#0f172a" />
         </TouchableOpacity>
       } />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        contentContainerStyle={styles.scrollContent} 
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#14b8a6" />}
+      >
         
         <View style={styles.statsContainer}>
             <View style={styles.statBox}>
-                <Text style={styles.statNumber}>12</Text>
+                <Text style={styles.statNumber}>{records.length}</Text>
                 <Text style={styles.statLabel}>Total Records</Text>
             </View>
             <View style={styles.statBox}>
-                <Text style={styles.statNumber}>3</Text>
+                <Text style={styles.statNumber}>0</Text>
                 <Text style={styles.statLabel}>New This Month</Text>
             </View>
         </View>
 
         <Text style={styles.sectionTitle}>Document History</Text>
         
-        <View style={styles.listContainer}>
-          {RECORDS.map((record) => {
-            const IconComponent = record.icon;
-            return (
-              <TouchableOpacity key={record.id} style={styles.recordCard} activeOpacity={0.8}>
-                <View style={styles.cardHeader}>
-                    <View style={styles.headerLeft}>
-                        <View style={[styles.iconWrap, { backgroundColor: record.bg }]}>
-                            <IconComponent size={20} color={record.color} />
-                        </View>
-                        <View>
-                            <Text style={styles.recordType}>{record.type}</Text>
-                            <Text style={styles.recordDate}>{record.date}</Text>
-                        </View>
-                    </View>
-                    <TouchableOpacity style={styles.downloadBtn}>
-                        <Download size={18} color="#64748b" />
-                    </TouchableOpacity>
-                </View>
-                
-                <View style={styles.divider} />
-                
-                <View style={styles.cardBody}>
-                    <Text style={styles.recordTitle}>{record.title}</Text>
-                    <Text style={styles.recordDoctor}>Issued by: {record.doctor}</Text>
-                </View>
-                
-                <View style={styles.cardFooter}>
-                    <Text style={styles.viewDocText}>View Document</Text>
-                    <ChevronRight size={16} color="#14b8a6" />
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        {loading ? (
+          <ActivityIndicator size="large" color="#14b8a6" style={{ marginTop: 40 }} />
+        ) : records.length === 0 ? (
+          <View style={styles.emptyState}>
+            <FileText size={48} color="#94a3b8" />
+            <Text style={styles.emptyText}>No medical records found</Text>
+          </View>
+        ) : (
+          <View style={styles.listContainer}>
+            {records.map((record) => {
+              const { icon: IconComponent, color, bg } = getIconData(record.type);
+              return (
+                <TouchableOpacity key={record.id || Math.random().toString()} style={styles.recordCard} activeOpacity={0.8}>
+                  <View style={styles.cardHeader}>
+                      <View style={styles.headerLeft}>
+                          <View style={[styles.iconWrap, { backgroundColor: bg }]}>
+                              <IconComponent size={20} color={color} />
+                          </View>
+                          <View>
+                              <Text style={styles.recordType}>{record.type || 'Document'}</Text>
+                              <Text style={styles.recordDate}>{record.date || 'Unknown Date'}</Text>
+                          </View>
+                      </View>
+                      <TouchableOpacity style={styles.downloadBtn}>
+                          <Download size={18} color="#64748b" />
+                      </TouchableOpacity>
+                  </View>
+                  
+                  <View style={styles.divider} />
+                  
+                  <View style={styles.cardBody}>
+                      <Text style={styles.recordTitle}>{record.title || 'Untitled Document'}</Text>
+                      <Text style={styles.recordDoctor}>Issued by: {record.doctor || 'Unknown'}</Text>
+                  </View>
+                  
+                  <View style={styles.cardFooter}>
+                      <Text style={styles.viewDocText}>View Document</Text>
+                      <ChevronRight size={16} color="#14b8a6" />
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
         
       </ScrollView>
     </SafeAreaView>
@@ -96,6 +137,9 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#0f172a', marginBottom: -8 },
   listContainer: { gap: 16 },
   
+  emptyState: { alignItems: 'center', marginTop: 40, opacity: 0.6 },
+  emptyText: { marginTop: 16, fontSize: 16, fontWeight: '500', color: '#64748b' },
+
   recordCard: {
     backgroundColor: '#ffffff', borderRadius: 24, padding: 16,
     borderWidth: 1, borderColor: '#e2e8f0',

@@ -7,7 +7,8 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CommonActions } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import { ProfileSkeleton } from '../components/Skeleton';
 import {
   Settings,
@@ -23,10 +24,12 @@ import {
   ShieldAlert,
 } from 'lucide-react-native';
 import { fetchMe } from '../services/auth';
+import { getHealthProfile } from '../services/user';
 import { getToken, clearAuth } from '../services/storage';
 
 export default function ProfileScreen({ navigation }) {
   const [user, setUser] = useState(null);
+  const [healthProfile, setHealthProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -37,28 +40,49 @@ export default function ProfileScreen({ navigation }) {
     );
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const token = await getToken();
-        console.log('[Profile] token from storage:', token);
-        if (!token) {
-          goToLogin();
-          return;
+  // Use useFocusEffect so it refreshes every time the user comes back to this tab
+  useFocusEffect(
+    React.useCallback(() => {
+      let cancelled = false;
+      (async () => {
+        try {
+          const token = await getToken();
+          if (!token) {
+            goToLogin();
+            return;
+          }
+          const data = await fetchMe(token);
+          if (!cancelled) setUser(data);
+          
+          let profileData = null;
+          try {
+            profileData = await getHealthProfile();
+          } catch (e) {
+            console.warn('[Profile] getHealthProfile error:', e.message);
+          }
+          
+          // Merge with local mock if exists
+          try {
+             const mockStr = await AsyncStorage.getItem('mock_health_profile');
+             if (mockStr) {
+                const parsedMock = JSON.parse(mockStr);
+                profileData = { ...profileData, ...parsedMock };
+             }
+          } catch(e) {}
+          
+          if (!cancelled) setHealthProfile(profileData);
+        } catch (err) {
+          console.warn('[Profile] error fetching user data:', err);
+          if (!cancelled) setError('Failed to load profile.');
+        } finally {
+          if (!cancelled) setLoading(false);
         }
-        const data = await fetchMe(token);
-        console.log('[Profile] fetchMe result:', data);
-        if (!cancelled) setUser(data);
-      } catch (e) {
-        console.warn('[Profile] fetchMe error:', e.message);
-        if (!cancelled) setError(e.message ?? 'Failed to load profile.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [])
+  );
 
   const handleLogout = async () => {
     await clearAuth();
@@ -135,13 +159,13 @@ export default function ProfileScreen({ navigation }) {
         <View style={styles.statsRow}>
           <View style={[styles.card, styles.statCard]}>
             <HeartPulse size={28} color="#14b8a6" style={styles.statIcon} />
-            <Text style={styles.statValue}>92</Text>
-            <Text style={styles.statLabel}>Health Score</Text>
+            <Text style={styles.statValue}>{healthProfile?.diabetes_type || 'Unknown'}</Text>
+            <Text style={styles.statLabel}>Diabetes Type</Text>
           </View>
           <View style={[styles.card, styles.statCard]}>
             <ShieldCheck size={28} color="#8b5cf6" style={styles.statIcon} />
-            <Text style={styles.statValue}>15</Text>
-            <Text style={styles.statLabel}>Day Streak</Text>
+            <Text style={styles.statValue}>{healthProfile?.weight_kg || '-'}</Text>
+            <Text style={styles.statLabel}>Weight (kg)</Text>
           </View>
         </View>
 

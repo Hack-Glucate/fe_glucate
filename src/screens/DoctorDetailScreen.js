@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -7,6 +7,7 @@ import {
     TouchableOpacity,
     Image,
     Alert,
+    ActivityIndicator
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -18,43 +19,56 @@ import {
     Users,
     Briefcase,
     CheckCheck,
+    CalendarX2
 } from 'lucide-react-native';
 import Header from '../components/Header';
-
-const DATES = [
-    { label: 'Mon', day: '14' },
-    { label: 'Tue', day: '15' },
-    { label: 'Wed', day: '16' },
-    { label: 'Thu', day: '17' },
-    { label: 'Fri', day: '18' },
-    { label: 'Sat', day: '19' },
-];
-
-const TIME_SLOTS = [
-    { time: '09:00', period: 'AM' },
-    { time: '10:00', period: 'AM' },
-    { time: '11:00', period: 'AM' },
-    { time: '13:00', period: 'PM' },
-    { time: '14:00', period: 'PM' },
-    { time: '15:00', period: 'PM' },
-    { time: '16:00', period: 'PM' },
-];
+import { bookConsultation } from '../services/consultation';
+import { getDoctorSchedule } from '../services/doctor';
 
 export default function DoctorDetailScreen({ route, navigation }) {
     const { doctor } = route.params;
     const [selectedDate, setSelectedDate] = useState(null);
     const [selectedTime, setSelectedTime] = useState(null);
+    
+    const [schedule, setSchedule] = useState({ dates: [], timeSlots: [] });
+    const [loading, setLoading] = useState(true);
 
-    const handleBook = () => {
+    useEffect(() => {
+        const fetchSchedule = async () => {
+            try {
+                const data = await getDoctorSchedule(doctor.id);
+                setSchedule({
+                    dates: data.dates || [],
+                    timeSlots: data.timeSlots || []
+                });
+            } catch (err) {
+                console.warn("Failed to fetch doctor schedule", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchSchedule();
+    }, [doctor.id]);
+
+    const handleBook = async () => {
         if (!selectedDate || !selectedTime) {
             Alert.alert('Select schedule', 'Please choose a date and time before booking.');
             return;
         }
-        Alert.alert(
-            'Booking Confirmed 🎉',
-            `Your session with ${doctor.name} is set for ${selectedDate.label} ${selectedDate.day} at ${selectedTime.time}.`,
-            [{ text: 'Done', onPress: () => navigation.goBack() }]
-        );
+        try {
+            const res = await bookConsultation({
+                doctor_id: doctor.id,
+                schedule_time: `2026-07-${selectedDate.day.padStart(2, '0')}T${selectedTime.time}:00Z`,
+                complaint: "General checkup",
+            });
+            Alert.alert(
+                'Booking Initiated',
+                `Consultation created with ID: ${res.consultation?.id || res.id || res.consultation_id}.\nPlease proceed to payment (Simulated).`,
+                [{ text: 'Done', onPress: () => navigation.goBack() }]
+            );
+        } catch (e) {
+            Alert.alert('Error', e.message);
+        }
     };
 
     const isReady = selectedDate && selectedTime;
@@ -118,57 +132,72 @@ export default function DoctorDetailScreen({ route, navigation }) {
                     <Text style={styles.aboutText}>{doctor.about}</Text>
                 </View>
 
-                {/* Select Date */}
-                <View style={styles.section}>
-                    <View style={styles.sectionHeader}>
-                        <Calendar size={16} color="#0f172a" />
-                        <Text style={styles.sectionTitle}>Select Date</Text>
+                {/* Schedule Loading State */}
+                {loading ? (
+                    <View style={{ padding: 40, alignItems: 'center' }}>
+                        <ActivityIndicator size="large" color="#14b8a6" />
+                        <Text style={{ marginTop: 12, color: '#64748b' }}>Loading doctor's schedule...</Text>
                     </View>
-                    <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.dateScroll}
-                    >
-                        {DATES.map(d => {
-                            const active = selectedDate?.day === d.day;
-                            return (
-                                <TouchableOpacity
-                                    key={d.day}
-                                    onPress={() => setSelectedDate(d)}
-                                    activeOpacity={0.8}
-                                    style={[styles.dateChip, active && styles.dateChipActive]}
-                                >
-                                    <Text style={[styles.dateLabel, active && styles.dateLabelActive]}>{d.label}</Text>
-                                    <Text style={[styles.dateDay, active && styles.dateDayActive]}>{d.day}</Text>
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </ScrollView>
-                </View>
+                ) : schedule.dates.length === 0 ? (
+                    <View style={{ padding: 40, alignItems: 'center', opacity: 0.5 }}>
+                        <CalendarX2 size={48} color="#94a3b8" />
+                        <Text style={{ marginTop: 12, color: '#64748b', textAlign: 'center' }}>No available schedules right now.</Text>
+                    </View>
+                ) : (
+                    <>
+                        {/* Select Date */}
+                        <View style={styles.section}>
+                            <View style={styles.sectionHeader}>
+                                <Calendar size={16} color="#0f172a" />
+                                <Text style={styles.sectionTitle}>Select Date</Text>
+                            </View>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                contentContainerStyle={styles.dateScroll}
+                            >
+                                {schedule.dates.map(d => {
+                                    const active = selectedDate?.day === d.day;
+                                    return (
+                                        <TouchableOpacity
+                                            key={d.day}
+                                            onPress={() => setSelectedDate(d)}
+                                            activeOpacity={0.8}
+                                            style={[styles.dateChip, active && styles.dateChipActive]}
+                                        >
+                                            <Text style={[styles.dateLabel, active && styles.dateLabelActive]}>{d.label}</Text>
+                                            <Text style={[styles.dateDay, active && styles.dateDayActive]}>{d.day}</Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+                        </View>
 
-                {/* Select Time */}
-                <View style={styles.section}>
-                    <View style={styles.sectionHeader}>
-                        <Clock size={16} color="#0f172a" />
-                        <Text style={styles.sectionTitle}>Select Time</Text>
-                    </View>
-                    <View style={styles.timeGrid}>
-                        {TIME_SLOTS.map(slot => {
-                            const active = selectedTime?.time === slot.time;
-                            return (
-                                <TouchableOpacity
-                                    key={slot.time}
-                                    onPress={() => setSelectedTime(slot)}
-                                    activeOpacity={0.8}
-                                    style={[styles.timeChip, active && styles.timeChipActive]}
-                                >
-                                    <Text style={[styles.timeText, active && styles.timeTextActive]}>{slot.time}</Text>
-                                    <Text style={[styles.timePeriod, active && styles.timePeriodActive]}>{slot.period}</Text>
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </View>
-                </View>
+                        {/* Select Time */}
+                        <View style={styles.section}>
+                            <View style={styles.sectionHeader}>
+                                <Clock size={16} color="#0f172a" />
+                                <Text style={styles.sectionTitle}>Select Time</Text>
+                            </View>
+                            <View style={styles.timeGrid}>
+                                {schedule.timeSlots.map(slot => {
+                                    const active = selectedTime?.time === slot.time;
+                                    return (
+                                        <TouchableOpacity
+                                            key={slot.time}
+                                            onPress={() => setSelectedTime(slot)}
+                                            activeOpacity={0.8}
+                                            style={[styles.timeChip, active && styles.timeChipActive]}
+                                        >
+                                            <Text style={[styles.timeText, active && styles.timeTextActive]}>{slot.time}</Text>
+                                            <Text style={[styles.timePeriod, active && styles.timePeriodActive]}>{slot.period}</Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+                        </View>
+                    </>
+                )}
 
                 {/* Booking summary */}
                 {isReady && (
@@ -205,6 +234,7 @@ export default function DoctorDetailScreen({ route, navigation }) {
                     style={[styles.bookBtn, !isReady && styles.bookBtnOff]}
                     onPress={handleBook}
                     activeOpacity={0.9}
+                    disabled={!isReady}
                 >
                     <Text style={styles.bookBtnText}>
                         {isReady ? 'Confirm Booking' : 'Select Date & Time'}
