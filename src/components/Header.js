@@ -45,9 +45,10 @@ const styles = StyleSheet.create({
     headerTitle: {
         flex: 1,
         textAlign: 'center',
-        fontSize: 18,
-        fontWeight: '700',
+        fontSize: 24,
+        fontWeight: '800',
         color: '#0f172a',
+        letterSpacing: -0.4,
     },
     rightContainer: {
         width: 44,

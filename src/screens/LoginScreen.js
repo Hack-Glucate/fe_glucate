@@ -10,6 +10,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Image,
+  Animated,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,6 +32,31 @@ export default function LoginScreen({ navigation }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const insets = useSafeAreaInsets();
+  
+  // Animation Values
+  const fadeAnim = React.useRef(new Animated.Value(0)).current;
+  const slideAnim = React.useRef(new Animated.Value(30)).current;
+  const logoSlide = React.useRef(new Animated.Value(250)).current; // Start lower down
+  const logoScale = React.useRef(new Animated.Value(1.5)).current; // Start bigger
+
+  React.useEffect(() => {
+    // Sequence: 
+    // 1. Logo fades in big and centered.
+    // 2. Wait 1 second
+    // 3. Logo shrinks and slides up to top.
+    // 4. Form fades in and slides up.
+    Animated.sequence([
+      Animated.parallel([
+        Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
+      ]),
+      Animated.delay(1000),
+      Animated.parallel([
+        Animated.timing(logoSlide, { toValue: 0, duration: 600, useNativeDriver: true }),
+        Animated.timing(logoScale, { toValue: 1, duration: 600, useNativeDriver: true }),
+        Animated.timing(slideAnim, { toValue: 0, duration: 600, useNativeDriver: true }),
+      ])
+    ]).start();
+  }, []);
 
   const handleSignIn = async () => {
     if (!email.trim() || !password) {
@@ -65,28 +91,28 @@ export default function LoginScreen({ navigation }) {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.header}>
+          <Animated.View style={[styles.header, { 
+            transform: [
+              { translateY: logoSlide },
+              { scale: logoScale }
+            ],
+            opacity: fadeAnim
+          }]}>
             <Image
               source={require('../../assets/images/logo-horizontal.png')}
               style={{ width: 156, height: 44}}
               resizeMode="contain"
             />
-            <Text style={[styles.brandSubtitle, { marginTop: 6, marginLeft: 0 }]}>Personal diabetes companion</Text>
-          </View>
+            <Animated.Text style={[styles.brandSubtitle, { marginTop: 6, marginLeft: 0, opacity: fadeAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }) }]}>
+              Personal diabetes companion
+            </Animated.Text>
+          </Animated.View>
 
-          <View style={styles.heroCopy}>
-            <Text style={styles.heroTitle}>Sign in and take control of your health</Text>
-            <Text style={styles.heroSubtitle}>
-              Track your blood sugar, log your meals, and connect to daily insights with a cleaner experience.
-            </Text>
-          </View>
-
-          <View style={styles.formCard}>
+          <Animated.View style={[styles.formCard, { opacity: fadeAnim.interpolate({ inputRange: [0, 0.8, 1], outputRange: [0, 0, 1] }), transform: [{ translateY: slideAnim }] }]}>
             <Text style={styles.formTitle}>Welcome back</Text>
-            <Text style={styles.formSubtitle}>Sign in to view your health summary for today.</Text>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Email address</Text>
+              <Text style={[styles.label, { marginBottom: 8 }]}>Email address</Text>
               <View style={styles.inputWrapper}>
                 <Mail size={18} color="#94a3b8" style={styles.inputIcon} />
                 <TextInput
@@ -177,7 +203,7 @@ export default function LoginScreen({ navigation }) {
             <View style={styles.signUpRow}>
               <Text style={styles.footerNote}>By continuing, you agree to keep your health data protected on this device.</Text>
             </View>
-          </View>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView >
@@ -220,9 +246,9 @@ const styles = StyleSheet.create({
     opacity: 0.28,
   },
   header: {
-    alignItems: 'flex-start',
-    marginBottom: 20,
-    marginTop: 8,
+    alignItems: 'center',
+    marginBottom: 40,
+    marginTop: 40,
   },
   brandSubtitle: {
     fontSize: 14,
@@ -233,22 +259,22 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   heroTitle: {
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '800',
     color: '#0f172a',
-    lineHeight: 34,
+    lineHeight: 32,
     letterSpacing: -0.4,
   },
   heroSubtitle: {
-    marginTop: 10,
-    fontSize: 15,
-    lineHeight: 24,
+    marginTop: 8,
+    fontSize: 14,
+    lineHeight: 22,
     color: '#64748b',
     fontWeight: '500',
   },
   formCard: {
     backgroundColor: 'rgba(255,255,255,0.98)',
-    borderRadius: 32,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: '#e6edf5',
     padding: 22,
@@ -265,17 +291,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#0f172a',
     letterSpacing: -0.2,
-  },
-  formSubtitle: {
-    marginTop: 6,
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#64748b',
-    fontWeight: '500',
-    marginBottom: 18,
+    marginBottom: 24,
+    textAlign: 'center',
   },
   inputGroup: {
-    marginBottom: 16,
+    marginBottom: 20,
   },
   labelRow: {
     flexDirection: 'row',
@@ -306,8 +326,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#fbfdff',
     borderWidth: 1,
     borderColor: '#e5ebf3',
-    borderRadius: 18,
-    paddingVertical: 15,
+    borderRadius: 16,
+    paddingVertical: 14,
     paddingLeft: 44,
     paddingRight: 48,
     fontSize: 15,
@@ -323,10 +343,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryButton: {
-    marginTop: 4,
+    marginTop: 8,
     backgroundColor: '#14b8a6',
-    paddingVertical: 16,
-    borderRadius: 20,
+    paddingVertical: 14,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -362,8 +382,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   secondaryButton: {
-    borderRadius: 18,
-    paddingVertical: 15,
+    borderRadius: 16,
+    paddingVertical: 14,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#ccfbf1',

@@ -20,10 +20,10 @@ export async function login(email, password) {
  * Returns { token, user }.
  * @param {'patient'|'doctor'} role
  */
-export async function register(name, email, password, role = 'patient') {
+export async function register(name, email, phone, password, role = 'patient') {
     const json = await request('/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ name, email, password, role }),
+        body: JSON.stringify({ name, email, phone, password, role }),
     });
     const { token, user } = json.data;
     await saveAuth(token, user);

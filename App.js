@@ -17,6 +17,13 @@ import DetailsScreen from './src/screens/DetailsScreen';
 import DoctorDetailScreen from './src/screens/DoctorDetailScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 import AccountSettingsScreen from './src/screens/AccountSettingsScreen';
+import BloodSugarLogsScreen from './src/screens/BloodSugarLogsScreen';
+import MedicalRecordsScreen from './src/screens/MedicalRecordsScreen';
+import PaymentMethodsScreen from './src/screens/PaymentMethodsScreen';
+import HelpCenterScreen from './src/screens/HelpCenterScreen';
+import PrivacySecurityScreen from './src/screens/PrivacySecurityScreen';
+import ArticleScreen from './src/screens/ArticleScreen';
+import HealthInsightsScreen from './src/screens/HealthInsightsScreen';
 import CustomTabBar from './src/components/CustomTabBar';
 
 const Stack = createNativeStackNavigator();
@@ -75,6 +82,13 @@ export default function App() {
         <Stack.Screen name="DoctorDetail" component={DoctorDetailScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} />
+        <Stack.Screen name="BloodSugarLogs" component={BloodSugarLogsScreen} />
+        <Stack.Screen name="MedicalRecords" component={MedicalRecordsScreen} />
+        <Stack.Screen name="PaymentMethods" component={PaymentMethodsScreen} />
+        <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
+        <Stack.Screen name="PrivacySecurity" component={PrivacySecurityScreen} />
+        <Stack.Screen name="Article" component={ArticleScreen} />
+        <Stack.Screen name="HealthInsights" component={HealthInsightsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

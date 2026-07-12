@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
 
   // Header
   header: { marginBottom: 2 },
-  headerTitle: { fontSize: 26, fontWeight: '800', color: '#0f172a', letterSpacing: -0.4 },
+  headerTitle: { fontSize: 24, fontWeight: '800', color: '#0f172a', letterSpacing: -0.4 },
   headerSubtitle: { fontSize: 14, fontWeight: '500', color: '#64748b', marginTop: 3 },
 
   // Search

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, Droplet, Utensils, Award } from 'lucide-react-native';
+import { Bell, Droplet, Utensils, Award, CheckCheck } from 'lucide-react-native';
 import Header from '../components/Header';
 
 export default function NotificationsScreen({ navigation }) {
@@ -39,21 +39,30 @@ export default function NotificationsScreen({ navigation }) {
     setNotifications(notifications.map(n => ({ ...n, read: true })));
   };
 
+  const markAsRead = (id) => {
+    setNotifications(notifications.map(n => (n.id === id ? { ...n, read: true } : n)));
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <Header
         title="Notifications"
         rightComponent={
-          <TouchableOpacity onPress={markAllAsRead}>
-            <Text style={styles.markReadText}>Mark all read</Text>
+          <TouchableOpacity onPress={markAllAsRead} style={{ padding: 4 }}>
+            <CheckCheck size={22} color="#14b8a6" />
           </TouchableOpacity>
         }
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {notifications.map((notif) => (
-          <View key={notif.id} style={[styles.notificationCard, !notif.read && styles.unreadCard]}>
+          <TouchableOpacity 
+            key={notif.id} 
+            style={[styles.notificationCard, !notif.read && styles.unreadCard]}
+            activeOpacity={0.8}
+            onPress={() => markAsRead(notif.id)}
+          >
             <View style={[styles.iconCircle, !notif.read && styles.unreadIconCircle]}>
               {notif.icon}
             </View>
@@ -64,7 +73,7 @@ export default function NotificationsScreen({ navigation }) {
               </View>
               <Text style={styles.message}>{notif.message}</Text>
             </View>
-          </View>
+          </TouchableOpacity>
         ))}
       </ScrollView>
     </SafeAreaView>

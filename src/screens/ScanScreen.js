@@ -160,10 +160,10 @@ export default function ScanScreen({ navigation }) {
   }
 
   // ─── Scan line translateY interpolation ──────────────────────────────────
-  // Frame height ≈ (screen width * 0.78) / 1.55 ≈ approximately 160–200 dp
+  // Frame height ≈ (screen width * 0.76) ≈ approximately 300 dp for square
   const scanTranslateY = scanAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [-70, 70],
+    outputRange: [-130, 130],
   });
 
   // ─── Main UI ──────────────────────────────────────────────────────────────
@@ -176,14 +176,7 @@ export default function ScanScreen({ navigation }) {
 
       {/* ── Header ── */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.headerBtn} onPress={handleClose} activeOpacity={0.75}>
-          <X size={20} color={C.muted} />
-        </TouchableOpacity>
-
         <View style={styles.headerCenter}>
-          <View style={styles.logoMini}>
-            <ScanLine size={16} color={C.white} />
-          </View>
           <Text style={styles.headerTitle}>Scan Product</Text>
         </View>
 
@@ -361,11 +354,8 @@ const styles = StyleSheet.create({
     borderColor: C.tealLight,
     backgroundColor: C.tealFaint,
   },
-  headerCenter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
+  headerCenter: { flex: 1, alignItems: 'flex-start' },
+  headerTitle: { fontSize: 24, fontWeight: '800', color: '#0f172a', letterSpacing: -0.4 },
   logoMini: {
     width: 28,
     height: 28,
@@ -378,12 +368,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 3,
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: C.navy,
-    letterSpacing: -0.3,
   },
 
   // ── Camera Card ──────────────────────────────────────────────────────────
@@ -416,7 +400,7 @@ const styles = StyleSheet.create({
   },
   frame: {
     width: '76%',
-    aspectRatio: 1.55,
+    aspectRatio: 1,
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',

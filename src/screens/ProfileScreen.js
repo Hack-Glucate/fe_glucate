@@ -148,7 +148,7 @@ export default function ProfileScreen({ navigation }) {
         {/* Health Data */}
         <Text style={styles.sectionTitle}>My Health</Text>
         <View style={styles.card}>
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => navigation.navigate('BloodSugarLogs')}>
             <View style={styles.menuItemLeft}>
               <View style={[styles.iconBg, { backgroundColor: '#fee2e2' }]}>
                 <Activity size={18} color="#ef4444" />
@@ -158,7 +158,7 @@ export default function ProfileScreen({ navigation }) {
             <ChevronRight size={18} color="#94a3b8" />
           </TouchableOpacity>
           <View style={styles.divider} />
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => navigation.navigate('MedicalRecords')}>
             <View style={styles.menuItemLeft}>
               <View style={[styles.iconBg, { backgroundColor: '#e0f2fe' }]}>
                 <FileText size={18} color="#3b82f6" />
@@ -185,7 +185,7 @@ export default function ProfileScreen({ navigation }) {
             <ChevronRight size={18} color="#94a3b8" />
           </TouchableOpacity>
           <View style={styles.divider} />
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => navigation.navigate('PaymentMethods')}>
             <View style={styles.menuItemLeft}>
               <View style={[styles.iconBg, { backgroundColor: '#fef3c7' }]}>
                 <CreditCard size={18} color="#d97706" />
@@ -199,7 +199,7 @@ export default function ProfileScreen({ navigation }) {
         {/* Support */}
         <Text style={[styles.sectionTitle, { marginTop: 8 }]}>Support</Text>
         <View style={styles.card}>
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => navigation.navigate('HelpCenter')}>
             <View style={styles.menuItemLeft}>
               <View style={[styles.iconBg, { backgroundColor: '#f3e8ff' }]}>
                 <HelpCircle size={18} color="#a855f7" />
@@ -209,7 +209,7 @@ export default function ProfileScreen({ navigation }) {
             <ChevronRight size={18} color="#94a3b8" />
           </TouchableOpacity>
           <View style={styles.divider} />
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity style={styles.menuItem} onPress={() => navigation.navigate('PrivacySecurity')}>
             <View style={styles.menuItemLeft}>
               <View style={[styles.iconBg, { backgroundColor: '#dcfce7' }]}>
                 <ShieldAlert size={18} color="#16a34a" />

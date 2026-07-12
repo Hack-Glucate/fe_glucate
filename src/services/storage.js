@@ -22,3 +22,14 @@ export async function getUser() {
 export async function clearAuth() {
     await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
 }
+
+const LIMIT_KEY = 'glucate_sugar_limit';
+
+export async function getSugarLimit() {
+    const raw = await AsyncStorage.getItem(LIMIT_KEY);
+    return raw ? parseInt(raw, 10) : 50;
+}
+
+export async function setSugarLimit(limit) {
+    await AsyncStorage.setItem(LIMIT_KEY, limit.toString());
+}

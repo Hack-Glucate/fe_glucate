@@ -23,12 +23,14 @@ import {
     User,
     AlertCircle,
     CheckCircle2,
+    Phone,
 } from 'lucide-react-native';
 import { register } from '../services/auth';
 
 export default function RegisterScreen({ navigation }) {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
+    const [phone, setPhone] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -38,7 +40,7 @@ export default function RegisterScreen({ navigation }) {
     const insets = useSafeAreaInsets();
 
     const handleRegister = async () => {
-        if (!name.trim() || !email.trim() || !password || !confirmPassword) {
+        if (!name.trim() || !email.trim() || !phone.trim() || !password || !confirmPassword) {
             setError('Please fill in all fields.');
             return;
         }
@@ -54,7 +56,7 @@ export default function RegisterScreen({ navigation }) {
         setError('');
         setLoading(true);
         try {
-            await register(name.trim(), email.trim(), password);
+            await register(name.trim(), email.trim(), phone.trim(), password);
             navigation.replace('MainTabs');
         } catch (e) {
             setError(e.message ?? 'Registration failed. Please try again.');
@@ -134,6 +136,25 @@ export default function RegisterScreen({ navigation }) {
                                     autoCorrect={false}
                                     value={email}
                                     onChangeText={setEmail}
+                                    editable={!loading}
+                                />
+                            </View>
+                        </View>
+
+                        {/* Phone */}
+                        <View style={styles.inputGroup}>
+                            <Text style={styles.label}>Phone number</Text>
+                            <View style={styles.inputWrapper}>
+                                <Phone size={18} color="#94a3b8" style={styles.inputIcon} />
+                                <TextInput
+                                    style={styles.input}
+                                    placeholder="Your phone number"
+                                    placeholderTextColor="#94a3b8"
+                                    keyboardType="phone-pad"
+                                    autoCapitalize="none"
+                                    autoCorrect={false}
+                                    value={phone}
+                                    onChangeText={setPhone}
                                     editable={!loading}
                                 />
                             </View>
